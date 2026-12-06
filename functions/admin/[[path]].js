@@ -1,6 +1,7 @@
 /* functions/admin/[[path]].js — the owner's preview of the days to come.
  *
- *   /admin/                          every game against the next fortnight
+ *   /admin/                          what needs approving, then every game
+ *                                    against the next three weeks
  *   /admin/<theme>/<game>/<day>      that game's own page, playing that day
  *
  * The owner, 3 Oct 2026: play the next days of any game "in its proper form",
@@ -15,14 +16,20 @@
  * request (isAdmin); nothing the browser sends decides it.
  */
 import { isAdmin } from "../_lib/auth.js";
-import { LAUNCHED } from "../_lib/games.js";
+import { LAUNCHED, isListed } from "../_lib/games.js";
 import { dailyNumber, utcDay } from "../_lib/daily.js";
 import { PERMA_GAMES, THEME_OF, gamePath, ranOn } from "../_lib/permalink.js";
 import { askedDay, purgePreviewRounds, PREVIEW_MAX_DAYS } from "../_lib/preview.js";
 import { SHARED_TAG } from "../_lib/site-page.js";
+import { canPrint, boardFingerprint } from "../_lib/board-print.js";
+import { BACKLOG_DAYS, WARN_BELOW_DAYS, readApprovals, standing, backlogOf, runningShort } from "../_lib/board-approval.js";
 
 const DAY_MS = 86400000;
-const HUB_DAYS = 14;
+/* THE LIST AND THE BACKLOG LOOK THE SAME DISTANCE AHEAD, so a day counted as
+   needing approval is always a day that can be opened from the grid below it.
+   It was a fortnight until 1 Dec 2026; the owner's plan that day (a two-week
+   buffer, topped up each Sunday) puts a game up to three weeks ahead. */
+export const HUB_DAYS = BACKLOG_DAYS;
 
 /* WHAT THE OWNER HAS SAID ABOUT EACH BOARD, from review_flags (055): whether
    it is marked good -- the latest of "approved" and "unapproved" wins -- and
@@ -110,6 +117,42 @@ export async function onRequestGet(context) {
 
 /* ---- the list ------------------------------------------------------------ */
 
+/* Listed games first: they are the ones the site advertises, so theirs is
+   the backlog that matters this week. Then by theme and id, as before. Pure. */
+export function hubOrder(games) {
+  return [...games].sort((a, b) => (isListed(a) ? 0 : 1) - (isListed(b) ? 0 : 1) ||
+    (THEME_OF[a] || "").localeCompare(THEME_OF[b] || "") || a.localeCompare(b));
+}
+
+const dayText = (d) => {
+  const t = new Date(d + "T12:00:00Z");
+  return `${t.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })} ` +
+    `${t.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
+};
+
+/* ONE GAME'S LINE OF THE BACKLOG. Pure, so the suite reads it without a
+   database. The row is NOT `<tr><th scope="row">`, which is how the grid's
+   rows are counted, and the link is not a bare `<a href`, which is how a
+   grid cell is found: the backlog names the same boards and must not be
+   mistaken for them. */
+export function backlogRow({ game, name, listed, backlog, days }) {
+  const short = runningShort(listed, backlog);
+  const through = backlog.through
+    ? `${esc(dayText(backlog.through))} <small>${backlog.ahead} day${backlog.ahead === 1 ? "" : "s"}</small>`
+    : `<b>nothing approved</b>`;
+  const next = backlog.first
+    ? `<a class="nx" href="${esc(`/admin${gamePath(game)}${backlog.first}`)}">${esc(dayText(backlog.first))}</a>`
+    : `<span class="dim">\u2014</span>`;
+  const cls = ["bl", short ? "short" : "", listed ? "" : "off"].filter(Boolean).join(" ");
+  return `<tr class="${cls}" data-game="${esc(game)}" data-ahead="${backlog.ahead}" data-through="${esc(backlog.through || "")}"><th>${esc(name)}` +
+    `<small>${listed ? (short ? `under ${WARN_BELOW_DAYS} approved days ahead` : "on the site") : "unlisted"}</small></th>` +
+    `<td class="thru">${through}</td>` +
+    `<td class="needs">${backlog.needs ? `<b>${backlog.needs}</b> of ${days}` : `<span class="dim">0</span>`}</td>` +
+    `<td class="chgd">${backlog.changed ? `<b>${backlog.changed}</b>` : `<span class="dim">0</span>`}</td>` +
+    `<td class="gone">${backlog.none ? `<b>${backlog.none}</b>` : `<span class="dim">0</span>`}</td>` +
+    `<td class="next">${next}</td></tr>`;
+}
+
 async function hub(env, url) {
   /* A preview's scratch rounds live until the owner comes back here. */
   let purged = 0;
@@ -118,8 +161,7 @@ async function hub(env, url) {
   const now = Date.now();
   const days = [];
   for (let k = 0; k < HUB_DAYS; k++) days.push(utcDay(now + k * DAY_MS));
-  const games = Object.keys(LAUNCHED).filter((g) => LAUNCHED[g] && PERMA_GAMES[g])
-    .sort((a, b) => (THEME_OF[a] || "").localeCompare(THEME_OF[b] || "") || a.localeCompare(b));
+  const games = hubOrder(Object.keys(LAUNCHED).filter((g) => LAUNCHED[g] && PERMA_GAMES[g]));
   let state = new Map();
   try {
     const { results } = await env.DB.prepare(
@@ -127,24 +169,42 @@ async function hub(env, url) {
       .bind(days[0], days[days.length - 1]).all();
     state = reviewState(results);
   } catch (e) { state = new Map(); }       // 055 not applied: no marks to show
+  /* THE APPROVALS, with the board each was given to (057). Absent, the mark
+     above is all there is and nothing can be seen to have changed. */
+  const approvals = await readApprovals(env, days[0], days[days.length - 1]);
 
-  const rows = [];
+  const rows = [], lines = [];
   for (const g of games) {
-    const cells = [];
-    for (const d of days) {
+    const printed = canPrint(g);
+    /* One game's days together: each is its own read, and a list of every
+       game over three weeks read one day after another is slow for nothing. */
+    const facts = await Promise.all(days.map(async (d) => ({
       /* THE GAME'S OWN ANSWER to "is there a board that day", the one its
          archive and its permalinks ask -- a ring game always has one. */
-      const has = await ranOn(env, g, dailyNumber(Date.parse(d + "T12:00:00Z")));
-      const href = `/admin${gamePath(g)}${d}`;
+      has: await ranOn(env, g, dailyNumber(Date.parse(d + "T12:00:00Z"))),
+      print: printed ? await boardFingerprint(env, g, d) : null,
+    })));
+    const states = [];
+    const cells = days.map((d, i) => {
       const st = state.get(`${g}|${d}`) || { approved: false, flags: 0 };
+      const where = standing({
+        has: facts[i].has, printed, print: facts[i].print,
+        table: approvals.table, row: approvals.rows.get(`${g}|${d}`), marked: st.approved,
+      });
+      states.push(where);
+      const href = `/admin${gamePath(g)}${d}`;
       const n = st.flags ? `<small class="n">${st.flags} flag${st.flags === 1 ? "" : "s"}</small>` : "";
-      cells.push(!has
+      return where === "none"
         ? `<td class="none" title="No board scheduled">none</td>`
-        : st.approved
+        : where === "approved"
           ? `<td class="ok"><a href="${esc(href)}" title="Marked good">\u2713 Good</a>${n}</td>`
-          : `<td><a href="${esc(href)}">Play</a>${n}</td>`);
-    }
-    rows.push(`<tr><th scope="row">${esc(PERMA_GAMES[g].name || g)}<small>${esc(gamePath(g))}</small></th>${cells.join("")}</tr>`);
+          : where === "changed"
+            ? `<td class="chg"><a href="${esc(href)}" title="This board has changed since you approved it">Changed</a>${n}</td>`
+            : `<td><a href="${esc(href)}">Play</a>${n}</td>`;
+    });
+    const name = PERMA_GAMES[g].name || g;
+    lines.push(backlogRow({ game: g, name, listed: isListed(g), backlog: backlogOf(days, states), days: days.length }));
+    rows.push(`<tr><th scope="row">${esc(name)}<small>${esc(gamePath(g))}</small></th>${cells.join("")}</tr>`);
   }
   const head = days.map((d) => {
     const t = new Date(d + "T12:00:00Z");
@@ -170,9 +230,30 @@ tbody th small{display:block;color:var(--soft);font-weight:400}
 td a{display:inline-block;min-width:44px;min-height:32px;line-height:32px;border-radius:8px;color:var(--go);font-weight:600;text-decoration:none;border:1px solid var(--line)}
 td.none{color:var(--warn)}
 td.ok a{background:var(--go);color:var(--card);border-color:var(--go)}
+td.chg a{color:var(--warn);border-color:var(--warn)}
 td small.n{display:block;color:var(--warn);font-size:11px}
+h2{font-size:16px;margin:18px 0 2px}
+.bk th,.bk td{text-align:left;padding:8px 10px}
+.bk thead th{position:static}
+.bk tbody th{position:static;font-weight:600}
+.bk small{color:var(--soft);font-weight:400;margin-left:6px}
+.bk tbody th small{display:block;margin-left:0}
+.bk b{color:var(--warn)}
+.bk .dim{color:var(--soft)}
+.bk tr.short th small{color:var(--warn);font-weight:600}
+.bk tr.off th,.bk tr.off td,.bk tr.off b{color:var(--soft)}
+.bk tr.off b{font-weight:400}
+.bk a.nx{display:inline-block;min-height:32px;line-height:32px;padding:0 10px;min-width:0}
 </style></head><body><main>
 <h1>Previews</h1>
+<h2>To approve</h2>
+<p>Each game's next ${HUB_DAYS} days. A board you approved and that has since changed needs approving again.
+${approvals.table ? "" : `<b class="nomig">Approvals are not being recorded against the board yet (migration 057 is not applied): green is the mark alone, and a changed board cannot be seen.</b>`}</p>
+<div class="wrap"><table class="bk"><thead><tr><th scope="col">Game</th><th scope="col">Approved through</th>
+<th scope="col">Need approving</th><th scope="col">Changed since approved</th><th scope="col">No board</th><th scope="col">Next to approve</th></tr></thead><tbody>
+${lines.join("\n")}
+</tbody></table></div>
+<h2>Every board</h2>
 <p>The next ${HUB_DAYS} days of every game, played as players will get them. Nothing you do in a preview is saved.
 Green is a board you have marked good.
 ${purged ? `Cleared ${purged} scratch row(s) from earlier previews.` : ""}</p>

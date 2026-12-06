@@ -91,6 +91,28 @@ console.log("=== The importer runs at all ===");
   t("a bank with no repetition is accepted", r.status === 0, "exit " + r.status + " " + r.out.split("\n")[0]);
 }
 
+console.log("\n=== An answer is as long as a full name, and no longer ===");
+{
+  /* THE CEILING WAS 16 UNTIL 27 NOV 2026 AND NOTHING HERE ASKED ABOUT IT, so it
+     moved to 24 with no suite noticing either way. The owner, of a manager cut
+     to his surname to fit: "Its quick fire, show the full name". Twenty-four
+     letters is accepted and twenty-five is refused, by name; spaces and
+     punctuation do not count, which is what lets a three-word name through. */
+  const full = "Richard Moller Nielsen ABCD", over = "Richard Moller Nielsen ABCDE";
+  const letters = (x) => x.replace(/[^A-Za-z0-9]/g, "").length;
+  t("PRECONDITION: the two fixtures are 24 and 25 letters", letters(full) === 24 && letters(over) === 25, letters(full) + " and " + letters(over));
+  let bank = cleanBank(1, ["2026-10-01"]);
+  setAnswer(bank, qid(1), full);
+  let r = run(bank);
+  t("an answer of 24 letters is accepted", r.status === 0, "exit " + r.status + " " + r.out.split("\n")[0]);
+  bank = cleanBank(1, ["2026-10-01"]);
+  setAnswer(bank, qid(1), over);
+  r = run(bank);
+  t("and one of 25 is refused, saying how many the board holds",
+    r.status !== 0 && /25 typeable characters, the board holds at most 24/.test(r.out),
+    (r.out.match(/- .*typeable.*/) || ["not refused"])[0]);
+}
+
 console.log("\n=== A question may never be asked twice ===");
 {
   /* THE RULE THAT DID NOT EXIST. Two boards 200 days apart — far outside any

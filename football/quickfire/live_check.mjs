@@ -189,8 +189,8 @@ t("and no answer anywhere in the payload, under any key",
 
 t("no option is longer than the board can hold",
   !!(d && d.daily && [...d.daily.questions, ...d.daily.bench].every(
-    (q) => q.options.every((o) => o.replace(/[^\p{L}\p{N}]/gu, "").length <= 16))),
-  "16 typeable characters is where the row wraps on a phone");
+    (q) => q.options.every((o) => o.replace(/[^\p{L}\p{N}]/gu, "").length <= 24))),
+  "24 typeable characters is the importer's ceiling since 27 Nov 2026 (tools/import_quickfire.js MAX_CHARS); 16 was the typed row's");
 
 t("no question offers the same option twice", (() => {
   if (!d || !d.daily) return false;

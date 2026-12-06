@@ -51,7 +51,11 @@ const clueOf = (i, n) => {
 /* Q1 is the longest on purpose: it is what a round opens on, so every size in
    the test is measured against the hardest clue first. */
 const LENGTHS = [150, 114, 30, 58, 90, 45, 120, 70, 24, 100, 60, 80, 40, 66];
-const OPTIONS = ["Wolverhampton Wanderers", "Brighton & Hove Albion", "Nottingham Forest FC", "Sheffield Wednesday"];
+/* THE FIRST IS 24 LETTERS, the importer's ceiling (tools/import_quickfire.js
+   MAX_CHARS, raised from 16 on 27 Nov 2026 so a person can be shown by their
+   full name). The lock suite plays these at 360 pixels wide, so the longest
+   option the importer will accept is the one proved to fit. */
+const OPTIONS = ["Wolverhampton Wanderers FC", "Brighton & Hove Albion", "Nottingham Forest FC", "Sheffield Wednesday"];
 
 /* `days` is one day or a list of them: each is published with the same
    fixture questions, so a suite can open a past board as well as today's. */

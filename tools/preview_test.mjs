@@ -67,6 +67,22 @@ db.prepare("INSERT INTO users (id, provider, provider_id, display_name, is_admin
 db.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('s-owner', 'owner', '2999-01-01')").run();
 db.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES ('s-player', 'player', '2999-01-01')").run();
 
+/* THE CROSSWORD'S BOARDS, for every day of the list but its last two. Since 1
+   Dec 2026 the list asks a game that can be fingerprinted for its stored board
+   (functions/_lib/board-print.js), so a crossword day with no row is "none"
+   and not a board to play: with nothing seeded the list had no crossword link
+   at all. The payloads are the server's own sample (what getDailyPuzzle hands
+   back with no database), so the shape is the producer's. The last two days
+   are left empty on purpose: they are the days the bank does not reach. */
+const { dailyNoForDay } = await imp("functions/_lib/daily.js");
+const { SAMPLE_PUZZLES } = await imp("functions/_lib/sample-puzzles.js");
+const { HUB_DAYS } = await imp("functions/admin/[[path]].js");
+const CW_EMPTY = 2;
+for (let k = 0; k < HUB_DAYS - CW_EMPTY; k++) {
+  db.prepare("INSERT INTO puzzles (mode, daily_no, payload) VALUES ('daily', ?, ?)")
+    .run(dailyNoForDay(utcDay(NOW + k * DAY)), JSON.stringify(SAMPLE_PUZZLES.daily[k % SAMPLE_PUZZLES.daily.length]));
+}
+
 const req = (url, { who = null, preview = null, method = "GET", body = null } = {}) => {
   const h = new Headers({ "Content-Type": "application/json", "X-XI-Games": "1" });
   if (who) h.set("Cookie", `cxi_session=s-${who}`);
@@ -168,7 +184,7 @@ t("a stranger gets exactly what a mistyped address gets, for the list and for a 
   missingBody === ordinaryBody && strangerBody === ordinaryBody, JSON.stringify(strangerBody.slice(0, 40)));
 const hub = await page("owner", []);
 const hubHtml = await bodyOf(hub);
-t("the owner gets the list: every game against the next fortnight",
+t("the owner gets the list: every game against the days ahead",
   hub.status === 200 && (hubHtml.match(/<tr><th scope="row">/g) || []).length >= 17 && hubHtml.includes(`/admin/football/crossword/${TODAY}`),
   `${(hubHtml.match(/<tr><th scope="row">/g) || []).length} games`);
 t("  never indexed and never cached", /noindex/.test(hub.headers.get("X-Robots-Tag") || "") && /no-store/.test(hub.headers.get("Cache-Control") || ""));
@@ -312,6 +328,332 @@ console.log("\n=== The owner's verdicts ===");
   ]);
   t("the latest mark wins, and every other verdict is a flag",
     st.get("g|d").approved === true && st.get("g|d").flags === 1 && st.get("h|d").approved === false && st.get("h|d").flags === 1);
+}
+
+/* ---- 6c. an approval is of a board, and the backlog says what needs one ------------- */
+/* The owner, 1 Dec 2026: "So I think we need an approve boards, only ones I
+   have approved go on it / Then also a backlog where these need approving".
+   Real SQL throughout: the fingerprint readers, the approval's upsert and the
+   list's reads all run against SQLite built from the migrations, 057 included.
+   What that cannot prove is said in the last check's detail. */
+console.log("\n=== A board's fingerprint ===");
+{
+  const BP = await imp("functions/_lib/board-print.js");
+  const BA = await imp("functions/_lib/board-approval.js");
+  const { GAMES, LAUNCHED, isListed } = await imp("functions/_lib/games.js");
+  const { PERMA_GAMES, gamePath } = await imp("functions/_lib/permalink.js");
+  const { getDaily } = await imp("functions/_lib/qfdata.js");
+  const { QF_SETS } = await imp("functions/_lib/qf-sets.js");
+  const { BP_SAMPLE_BOARDS } = await imp("functions/_lib/bp-sample.js");
+  const { loadBank, boardForDay } = await imp("functions/_lib/bp-board.js");
+  const route = (await imp("functions/api/admin/[[route]].js")).onRequest;
+  const flag = async (who, body) => {
+    const res = await route(ctx(req("/api/admin/review-flag", { who, method: "POST", body }), { params: { route: ["review-flag"] } }));
+    let j = null; try { j = await res.json(); } catch (e) {}
+    return { status: res.status, j };
+  };
+  const dayAt = (k) => utcDay(NOW + k * DAY);
+  const days = Array.from({ length: HUB_DAYS }, (_, k) => dayAt(k));
+  const LAST = days[days.length - 1];
+  const print = (g, d) => BP.boardFingerprint(env, g, d);
+  const HEX = /^[0-9a-f]{64}$/;
+  /* Make a change, read the print, put it back, read it again. */
+  const across = async (game, day, change, undo) => {
+    const a = await print(game, day); change();
+    const b = await print(game, day); undo();
+    const c = await print(game, day);
+    return { moved: !!a && !!b && a !== b, same: !!a && a === b, gone: !!a && b === null, back: !!a && a === c };
+  };
+
+  t("one board is one print, whatever order its keys come in and whatever its line endings",
+    BP.canonical({ b: [1, { d: "x\r\ny", c: null }], a: true }) === BP.canonical({ a: true, b: [1, { c: null, d: "x\ny" }] }) &&
+    BP.canonical({ a: 1 }) !== BP.canonical({ a: 2 }) && BP.canonical([1, 2]) !== BP.canonical([2, 1]) &&
+    HEX.test(await BP.printOf({ a: 1 })) && (await BP.printOf({ a: 1, b: 2 })) === (await BP.printOf({ b: 2, a: 1 })));
+
+  const listed = GAMES.filter(isListed);
+  t("every game the site advertises can be fingerprinted", listed.length >= 1 && listed.every(BP.canPrint),
+    listed.filter((g) => !BP.canPrint(g)).join(", ") || `${listed.length} listed`);
+  const unprinted = GAMES.find((g) => LAUNCHED[g] && PERMA_GAMES[g] && PERMA_GAMES[g].schedule === "ring" && !BP.canPrint(g));
+  t("a game with no reader has no fingerprint", !!unprinted && (await print(unprinted, TODAY)) === null, unprinted);
+  t("with no database there is none either: the sample is not a board anyone scheduled",
+    (await BP.boardFingerprint({}, "crossword", TODAY)) === null && HEX.test((await print("crossword", TODAY)) || ""));
+
+  /* The crossword: its board is stored whole. */
+  const cwNo = (d) => dailyNoForDay(d);
+  const cwPayload = (d) => db.prepare("SELECT payload FROM puzzles WHERE mode = 'daily' AND daily_no = ?").get(cwNo(d)).payload;
+  const cwSet = db.prepare("UPDATE puzzles SET payload = ? WHERE mode = 'daily' AND daily_no = ?");
+  const cw0 = await print("crossword", TODAY);
+  t("the crossword's print is of its stored board, answers and all",
+    HEX.test(cw0 || "") && cw0 === await BP.printOf(JSON.parse(cwPayload(TODAY))));
+  {
+    const was = cwPayload(dayAt(1));
+    const edited = JSON.parse(was); edited.salt = "edited-after-approval";
+    const r = await across("crossword", dayAt(1), () => cwSet.run(JSON.stringify(edited), cwNo(dayAt(1))), () => cwSet.run(was, cwNo(dayAt(1))));
+    t("  it moves when the board is edited, and comes back when the edit is undone", r.moved && r.back);
+  }
+  t("  and a day the bank does not reach has no print", (await print("crossword", LAST)) === null);
+
+  /* QuickFire, on the board section 6 seeded for AHEAD in both sets. */
+  const QF = "QF_Q", FR = "FR_QF_Q";
+  const qf = (sql, ...a) => db.prepare(sql).run(...a);
+  const qf0 = await print("quickfire", AHEAD);
+  t("QuickFire's board has a print", HEX.test(qf0 || "") && qf0 === await print("quickfire", AHEAD));
+  {
+    const answer = await across("quickfire", AHEAD,
+      () => qf("UPDATE qf_question SET answer = 'Wrong 1a' WHERE id = ?", QF + 1),
+      () => qf("UPDATE qf_question SET answer = 'Answer 1' WHERE id = ?", QF + 1));
+    const before = JSON.stringify(await getDaily(env, AHEAD));
+    qf("UPDATE qf_question SET answer = 'Wrong 1a' WHERE id = ?", QF + 1);
+    const served = JSON.stringify(await getDaily(env, AHEAD));
+    qf("UPDATE qf_question SET answer = 'Answer 1' WHERE id = ?", QF + 1);
+    t("  it moves when the RIGHT ANSWER changes, which the board a browser is handed does not show",
+      answer.moved && answer.back && served === before);
+    const order = await across("quickfire", AHEAD,
+      () => qf("UPDATE qf_question SET option_1 = 'Wrong 2a', option_2 = 'Answer 2' WHERE id = ?", QF + 2),
+      () => qf("UPDATE qf_question SET option_1 = 'Answer 2', option_2 = 'Wrong 2a' WHERE id = ?", QF + 2));
+    const clue = await across("quickfire", AHEAD,
+      () => qf("UPDATE qf_question SET clue = 'Question 3, reworded' WHERE id = ?", QF + 3),
+      () => qf("UPDATE qf_question SET clue = 'Question 3' WHERE id = ?", QF + 3));
+    const swap = await across("quickfire", AHEAD,
+      () => { qf("UPDATE qf_daily_slot SET question_id = ? WHERE play_date = ? AND role = 'xi' AND slot = 4", QF + 12, AHEAD);
+              qf("UPDATE qf_daily_slot SET question_id = ? WHERE play_date = ? AND role = 'bench' AND slot = 1", QF + 4, AHEAD); },
+      () => { qf("UPDATE qf_daily_slot SET question_id = ? WHERE play_date = ? AND role = 'xi' AND slot = 4", QF + 4, AHEAD);
+              qf("UPDATE qf_daily_slot SET question_id = ? WHERE play_date = ? AND role = 'bench' AND slot = 1", QF + 12, AHEAD); });
+    t("  and when the options are reordered, a clue is reworded, or a starter swaps with the bench",
+      order.moved && order.back && clue.moved && clue.back && swap.moved && swap.back,
+      `order ${order.moved} clue ${clue.moved} swap ${swap.moved}`);
+    const quiet = await across("quickfire", AHEAD,
+      () => qf("UPDATE qf_question SET answer_type = 'manager', aliases = 'A1|An 1' WHERE id = ?", QF + 5),
+      () => qf("UPDATE qf_question SET answer_type = 'person', aliases = NULL WHERE id = ?", QF + 5));
+    t("  but not when only the answer's type or its typed aliases are restated: no player meets either", quiet.same && quiet.back);
+    /* THE SAME VERDICT AS THE GAME'S OWN READER on whether the day has a board. */
+    const both = async () => [(await getDaily(env, AHEAD)) !== null, (await print("quickfire", AHEAD)) !== null];
+    const whole = await both();
+    qf("UPDATE qf_daily SET status = 'draft' WHERE play_date = ?", AHEAD);
+    const draft = await both();
+    qf("UPDATE qf_daily SET status = 'published' WHERE play_date = ?", AHEAD);
+    qf("UPDATE qf_question SET status = 'retired' WHERE id = ?", QF + 6);
+    const short = await both();
+    qf("UPDATE qf_question SET status = 'verified' WHERE id = ?", QF + 6);
+    const again = await both();
+    t("  a day unpublished, or a board one starter short, has no print: the game's own reader agrees each time",
+      whole.join() === "true,true" && draft.join() === "false,false" && short.join() === "false,false" && again.join() === "true,true",
+      [whole, draft, short, again].map((x) => x.join("/")).join(" "));
+    const fr0 = await print("quickfire_fr", AHEAD);
+    const other = await across("quickfire_fr", AHEAD,
+      () => qf("UPDATE qf_question SET clue = 'Football only' WHERE id = ?", QF + 7),
+      () => qf("UPDATE qf_question SET clue = 'Question 7' WHERE id = ?", QF + 7));
+    const own = await across("quickfire_fr", AHEAD,
+      () => qf("UPDATE fr_qf_question SET clue = 'Friends only' WHERE id = ?", FR + 7),
+      () => qf("UPDATE fr_qf_question SET clue = 'Question 7' WHERE id = ?", FR + 7));
+    t("  and each QuickFire reads its own tables", HEX.test(fr0 || "") && fr0 !== qf0 && other.same && own.moved && own.back &&
+      Object.keys(QF_SETS).every(BP.canPrint));
+  }
+
+  /* Ballpark: a real sample board, one year slider pushed past this year so
+     the cut the server makes on the way out (pastYearsOnly) has something to cut. */
+  const bpDay = dayAt(3);
+  const YEAR = new Date().getUTCFullYear();
+  const sample = BP_SAMPLE_BOARDS[0];
+  const yearsAt = sample.questions.findIndex((q) => q.family === "years" && Number(q.lo) >= 1850 && Number(q.lo) < YEAR);
+  const stored = { questions: sample.questions.map((q, i) => (i === yearsAt ? { ...q, hi: YEAR + 10 } : q)) };
+  db.prepare("INSERT INTO bp_board (id, ordinal, payload, updated_at) VALUES (?, 1, ?, 'x')").run(sample.id, JSON.stringify(stored));
+  db.prepare("INSERT INTO bp_schedule (day, board_id) VALUES (?, ?)").run(bpDay, sample.id);
+  const bpSet = db.prepare("UPDATE bp_board SET payload = ? WHERE id = ?");
+  const bp0 = await print("ballpark", bpDay);
+  const servedBoard = boardForDay(await loadBank(env), bpDay);
+  t("Ballpark's print is of the STORED board: the year the server cuts a slider to is not in it",
+    yearsAt >= 0 && HEX.test(bp0 || "") && bp0 === await BP.printOf({ id: sample.id, payload: stored }) &&
+    !!servedBoard && servedBoard.questions[yearsAt].hi === YEAR && stored.questions[yearsAt].hi === YEAR + 10,
+    servedBoard ? `stored top ${stored.questions[yearsAt].hi}, served top ${servedBoard.questions[yearsAt].hi}` : "no served board");
+  {
+    const reversed = (v) => Array.isArray(v) ? v.map(reversed)
+      : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).reverse().map((k) => [k, reversed(v[k])])) : v;
+    const rewritten = await across("ballpark", bpDay,
+      () => bpSet.run(JSON.stringify(reversed(stored), null, 2), sample.id), () => bpSet.run(JSON.stringify(stored), sample.id));
+    const edited = { questions: stored.questions.map((q, i) => (i === 0 ? { ...q, answer: Number(q.answer) + 1 } : q)) };
+    const answer = await across("ballpark", bpDay,
+      () => bpSet.run(JSON.stringify(edited), sample.id), () => bpSet.run(JSON.stringify(stored), sample.id));
+    const broken = await across("ballpark", bpDay, () => bpSet.run("{not json", sample.id), () => bpSet.run(JSON.stringify(stored), sample.id));
+    t("  the same board written out differently is the same print; an answer changed is not; a payload that will not parse is no board",
+      rewritten.same && rewritten.back && answer.moved && answer.back && broken.gone && broken.back &&
+      Object.prototype.hasOwnProperty.call(stored.questions[0], "answer"),
+      `rewritten ${rewritten.same} answer ${answer.moved} broken ${broken.gone}`);
+    t("  and a day with nothing scheduled has no print", (await print("ballpark", dayAt(4))) === null);
+  }
+
+  /* ---- the mark, written against the board ---- */
+  console.log("\n=== Approving a board ===");
+  const rowOf = (g, d) => db.prepare("SELECT fingerprint, approved_by, approved_at FROM board_approval WHERE game = ? AND day = ?").get(g, d) || null;
+  const nRows = () => db.prepare("SELECT COUNT(*) AS n FROM board_approval").get().n;
+  db.prepare("DELETE FROM board_approval").run();
+  const a1 = await flag("owner", { game: "crossword", day: TODAY, verdict: "approved" });
+  const r1 = rowOf("crossword", TODAY);
+  t("approving a board keeps its fingerprint and who approved it",
+    a1.status === 200 && a1.j.approval === "bound" && !!r1 && r1.fingerprint === cw0 && r1.approved_by === "owner" && !!r1.approved_at,
+    JSON.stringify(a1.j) + " " + JSON.stringify(r1));
+  const a1b = await flag("owner", { game: "crossword", day: TODAY, verdict: "approved" });
+  t("  approving it twice is recorded both times and is still one approval", a1b.j.approval === "bound" && nRows() === 1, JSON.stringify(a1b.j));
+  const a2 = await flag("owner", { game: "crossword", day: TODAY, verdict: "unapproved" });
+  t("  taking the mark back removes it", a2.j.approval === "removed" && rowOf("crossword", TODAY) === null && nRows() === 0);
+  const a3 = await flag("owner", { game: "crossword", day: LAST, verdict: "approved" });
+  t("a day with no board cannot be approved: nothing is kept", a3.status === 200 && a3.j.approval === "none" && nRows() === 0, JSON.stringify(a3.j));
+  const a4 = await flag("owner", { game: unprinted, day: TODAY, verdict: "approved" });
+  const r4 = rowOf(unprinted, TODAY);
+  t("a game with no fingerprint is approved by the mark alone", a4.j.approval === "marked" && !!r4 && r4.fingerprint === null, `${unprinted} ${JSON.stringify(a4.j)}`);
+  const a5 = await flag("owner", { game: "crossword", day: dayAt(1), verdict: "like", item: "a clue" });
+  const a6 = await flag("player", { game: "crossword", day: dayAt(1), verdict: "approved" });
+  t("a like is not an approval, and a player's approval is refused and writes nothing",
+    a5.status === 200 && !("approval" in a5.j) && a6.status === 404 && rowOf("crossword", dayAt(1)) === null && nRows() === 1);
+  db.prepare("DELETE FROM board_approval").run();
+
+  /* ---- where one board stands, and what a run of them adds up to ---- */
+  console.log("\n=== The backlog ===");
+  const S = BA.standing;
+  const P1 = "a".repeat(64), P2 = "b".repeat(64);
+  t("a board stands approved only while it is the board that was approved",
+    S({ has: true, printed: true, print: P1, table: true, row: { fingerprint: P1 }, marked: true }) === "approved" &&
+    S({ has: true, printed: true, print: P2, table: true, row: { fingerprint: P1 }, marked: true }) === "changed" &&
+    S({ has: true, printed: true, print: P1, table: true, row: undefined, marked: false }) === "waiting");
+  t("  no board is no board, whatever was approved",
+    S({ has: false, printed: false, print: null, table: true, row: { fingerprint: null }, marked: true }) === "none" &&
+    S({ has: true, printed: true, print: null, table: true, row: { fingerprint: P1 }, marked: true }) === "none");
+  t("  a mark with no row is not an approval once the table exists, nor is a row with no print on a game that has one",
+    S({ has: true, printed: true, print: P1, table: true, row: undefined, marked: true }) === "waiting" &&
+    S({ has: true, printed: true, print: P1, table: true, row: { fingerprint: null }, marked: true }) === "waiting");
+  t("  a game with no fingerprint stands on its row alone",
+    S({ has: true, printed: false, print: null, table: true, row: { fingerprint: null }, marked: false }) === "approved" &&
+    S({ has: true, printed: false, print: null, table: true, row: undefined, marked: true }) === "waiting");
+  t("  and with no table at all (057 not applied) it is the mark alone, and nothing can be seen to have changed",
+    S({ has: true, printed: true, print: P2, table: false, row: undefined, marked: true }) === "approved" &&
+    S({ has: true, printed: true, print: P1, table: false, row: undefined, marked: false }) === "waiting" &&
+    S({ has: false, printed: true, print: null, table: false, row: undefined, marked: true }) === "none");
+  const five = ["d1", "d2", "d3", "d4", "d5", "d6"];
+  const b1 = BA.backlogOf(five, ["approved", "approved", "changed", "approved", "waiting", "none"]);
+  const b2 = BA.backlogOf(five, ["waiting", "approved", "approved", "approved", "approved", "approved"]);
+  const b3 = BA.backlogOf(five, ["approved", "none", "approved", "approved", "approved", "approved"]);
+  const b4 = BA.backlogOf(five, five.map(() => "approved"));
+  t("approved through is the unbroken run from today: a changed board, an unapproved one and a day with no board each end it",
+    b1.ahead === 2 && b1.through === "d2" && b2.ahead === 0 && b2.through === null && b3.ahead === 1 && b3.through === "d1" &&
+    b4.ahead === five.length && b4.through === "d6", JSON.stringify([b1, b2, b3].map((b) => [b.ahead, b.through])));
+  t("  a changed board is counted as needing approval, and the first to approve is the earliest of them",
+    b1.needs === 2 && b1.changed === 1 && b1.none === 1 && b1.first === "d3" && b2.first === "d1" && b3.needs === 0 && b3.first === null && b3.none === 1 &&
+    b4.needs === 0 && b4.first === null, JSON.stringify(b1));
+  t("  a listed game with too few approved days ahead is running short; an unlisted one never is",
+    BA.runningShort(true, { ahead: BA.WARN_BELOW_DAYS - 1 }) === true && BA.runningShort(true, { ahead: BA.WARN_BELOW_DAYS }) === false &&
+    BA.runningShort(false, { ahead: 0 }) === false);
+  /* THE OWNER'S PLAN, not a copy of the constants: a two-week buffer topped up
+     by a week each Sunday is three weeks at its fullest, and a warning has to
+     come while there is still more than nothing and less than the buffer. */
+  t("the list looks as far as the plan reaches (two weeks and the week a Sunday adds), and warns inside the buffer",
+    HUB_DAYS === BA.BACKLOG_DAYS && BA.BACKLOG_DAYS >= 14 + 7 && BA.WARN_BELOW_DAYS >= 7 && BA.WARN_BELOW_DAYS < 14,
+    `${BA.BACKLOG_DAYS} days, warning under ${BA.WARN_BELOW_DAYS}`);
+
+  /* ---- the list itself, from real rows ---- */
+  const html = async () => (await page("owner", [])).text();
+  const lineOf = (h, g) => { const m = h.match(new RegExp(`<tr class="([^"]*)" data-game="${g}" data-ahead="(\\d+)" data-through="([^"]*)">([\\s\\S]*?)</tr>`)); return m ? { cls: m[1].split(" "), ahead: Number(m[2]), through: m[3], body: m[4] } : null; };
+  const gridOf = (h) => h.slice(h.indexOf("<h2>Every board</h2>"));
+  const cellOf = (h, g, d) => { const m = gridOf(h).match(new RegExp(`<td[^>]*>[^<]*<a href="/admin${gamePath(g)}${d}"[\\s\\S]*?</td>`)); return m ? m[0] : ""; };
+  const SEEDED = HUB_DAYS - CW_EMPTY;
+  for (const k of [0, 1, 2]) await flag("owner", { game: "crossword", day: dayAt(k), verdict: "approved" });
+  let h = await html();
+  let cw = lineOf(h, "crossword");
+  t("the backlog says how far a game is approved, how many days need approving, and how many hold no board",
+    !!cw && cw.ahead === 3 && cw.through === dayAt(2) &&
+    cw.body.includes(`<td class="needs"><b>${SEEDED - 3}</b> of ${HUB_DAYS}</td>`) && cw.body.includes(`<td class="gone"><b>${CW_EMPTY}</b></td>`) &&
+    cw.body.includes(`<td class="chgd"><span class="dim">0</span></td>`), cw ? cw.body : "no line for the crossword");
+  t("  with the next board to approve one click away", !!cw && cw.body.includes(`<a class="nx" href="/admin${gamePath("crossword")}${dayAt(3)}">`));
+  t("  and a listed game under the warning line is marked as running short",
+    !!cw && isListed("crossword") && 3 < BA.WARN_BELOW_DAYS && cw.cls.includes("short") && !cw.cls.includes("off"), cw ? cw.cls.join(" ") : "");
+  const order = [...h.matchAll(/<tr class="[^"]*" data-game="([^"]+)"/g)].map((m) => m[1]);
+  const firstUnlisted = order.findIndex((g) => !isListed(g));
+  t("every launched game has a line, the listed ones first",
+    order.length === (gridOf(h).match(/<tr><th scope="row">/g) || []).length && order.length >= listed.length &&
+    listed.every((g) => order.includes(g)) && firstUnlisted === listed.length && order.slice(firstUnlisted).every((g) => !isListed(g)),
+    order.join(" "));
+  const off = lineOf(h, order[firstUnlisted]);
+  t("  an unlisted game's is shown as unlisted and is never a warning", !!off && off.cls.includes("off") && !off.cls.includes("short") && off.ahead === 0);
+  t("the grid below runs the same number of days, the last of them openable",
+    (gridOf(h).match(/<th scope="col">/g) || []).length === HUB_DAYS + 1 && gridOf(h).includes(`href="/admin${gamePath(unprinted)}${LAST}"`));
+
+  /* The board under an approval changes. */
+  const was = cwPayload(dayAt(1));
+  const edited = JSON.parse(was); edited.salt = "re-imported";
+  cwSet.run(JSON.stringify(edited), cwNo(dayAt(1)));
+  h = await html(); cw = lineOf(h, "crossword");
+  t("a board that changes after it was approved shows as Changed, not Good",
+    /^<td class="chg"><a [^>]*>Changed<\/a>/.test(cellOf(h, "crossword", dayAt(1))) && /^<td class="ok">/.test(cellOf(h, "crossword", TODAY)),
+    cellOf(h, "crossword", dayAt(1)));
+  t("  it ends the approved run, is counted, and is the next to approve",
+    !!cw && cw.ahead === 1 && cw.through === TODAY && cw.body.includes(`<td class="chgd"><b>1</b></td>`) &&
+    cw.body.includes(`<td class="needs"><b>${SEEDED - 2}</b> of ${HUB_DAYS}</td>`) &&
+    cw.body.includes(`<a class="nx" href="/admin${gamePath("crossword")}${dayAt(1)}">`), cw ? cw.body : "");
+  await flag("owner", { game: "crossword", day: dayAt(1), verdict: "approved" });
+  h = await html(); cw = lineOf(h, "crossword");
+  t("  approving it again, as it now is, makes it Good", /^<td class="ok">/.test(cellOf(h, "crossword", dayAt(1))) && cw.ahead === 3);
+  cwSet.run(was, cwNo(dayAt(1)));
+  t("  and putting the old board back is a change too: he approved the new one",
+    /^<td class="chg">/.test(cellOf(await html(), "crossword", dayAt(1))));
+  await flag("owner", { game: "crossword", day: dayAt(1), verdict: "approved" });
+
+  for (let k = 3; k < BA.WARN_BELOW_DAYS; k++) await flag("owner", { game: "crossword", day: dayAt(k), verdict: "approved" });
+  cw = lineOf(await html(), "crossword");
+  t("with enough approved days ahead the game is no longer running short", !!cw && cw.ahead === BA.WARN_BELOW_DAYS && !cw.cls.includes("short"),
+    cw ? `${cw.ahead} ahead, ${cw.cls.join(" ")}` : "");
+
+  /* A mark made before the table existed: a review_flags row and nothing else. */
+  const legacyDay = dayAt(BA.WARN_BELOW_DAYS + 1);
+  db.prepare("INSERT INTO review_flags (id, game, day, verdict, created_by) VALUES ('legacy-mark', 'crossword', ?, 'approved', 'owner')").run(legacyDay);
+  t("a mark with no approval behind it is a board still to approve",
+    /^<td><a [^>]*>Play<\/a><\/td>$/.test(cellOf(await html(), "crossword", legacyDay)), cellOf(await html(), "crossword", legacyDay));
+
+  /* ---- before 057 is applied ---- */
+  console.log("\n=== Before the migration is applied ===");
+  db.exec("DROP TABLE board_approval");
+  const flagsBefore = db.prepare("SELECT COUNT(*) AS n FROM review_flags").get().n;
+  const lateDay = dayAt(BA.WARN_BELOW_DAYS + 2);
+  const a7 = await flag("owner", { game: "crossword", day: lateDay, verdict: "approved" });
+  t("with no table the mark is still kept, and the answer says the approval was not recorded",
+    a7.status === 200 && a7.j.ok === true && a7.j.approval === "unrecorded" && db.prepare("SELECT COUNT(*) AS n FROM review_flags").get().n === flagsBefore + 1,
+    JSON.stringify(a7.j));
+  const lateWas = cwPayload(lateDay);
+  const lateEdit = JSON.parse(lateWas); lateEdit.salt = "changed-unseen";
+  cwSet.run(JSON.stringify(lateEdit), cwNo(lateDay));
+  h = await html();
+  t("  the list falls back to the mark alone, says so, and can show nothing as changed",
+    /^<td class="ok">/.test(cellOf(h, "crossword", lateDay)) && /^<td class="ok">/.test(cellOf(h, "crossword", legacyDay)) &&
+    /^<td><a [^>]*>Play<\/a><\/td>$/.test(cellOf(h, "crossword", dayAt(BA.WARN_BELOW_DAYS + 3))) &&
+    /migration 057 is not applied/.test(h) && !/class="chg"/.test(gridOf(h)), cellOf(h, "crossword", lateDay));
+  cwSet.run(lateWas, cwNo(lateDay));
+  const mig057 = fs.readFileSync(path.join(MIG, fs.readdirSync(MIG).find((f) => /^057-/.test(f))), "utf8")
+    .split(/\r?\n/).filter((l) => !/^\s*--/.test(l)).join("\n");
+  const statements057 = mig057.split(/;\s*(?:\n|$)/).map((x) => x.trim()).filter(Boolean);
+  let twice = "";
+  try { db.exec(mig057); db.exec(mig057); } catch (e) { twice = e.message; }
+  h = await html();
+  t("the migration is only CREATE ... IF NOT EXISTS, and runs twice",
+    twice === "" && statements057.length >= 1 && statements057.every((st) => /^CREATE (TABLE|INDEX) IF NOT EXISTS /i.test(st)) &&
+    statements057.some((st) => /^CREATE TABLE IF NOT EXISTS board_approval\b/i.test(st)) && nRows() === 0, twice || statements057.map((st) => st.slice(0, 40)).join(" ; "));
+  t("  and once it is there the notice goes and the table is the whole record: marks made before it are boards to approve",
+    !/migration 057 is not applied/.test(h) && /^<td><a [^>]*>Play<\/a><\/td>$/.test(cellOf(h, "crossword", lateDay)) &&
+    lineOf(h, "crossword").ahead === 0);
+  /* NOTHING A PLAYER IS SERVED ASKS ANY OF THIS YET. The gate waits on the
+     owner's answer about what an unapproved day shows; until then the only
+     readers are his own two pages. Found by walking every function for an
+     import of either module, so a gate added quietly turns this red and has
+     to be meant. */
+  const importers = [];
+  (function walk(d) {
+    for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) {
+      const rel = d + "/" + e.name;
+      if (e.isDirectory()) { walk(rel); continue; }
+      if (!/\.js$/.test(e.name) || /^functions\/_lib\/board-(approval|print)\.js$/.test(rel)) continue;
+      if (/from\s+["'][^"']*board-(approval|print)\.js["']/.test(fs.readFileSync(path.join(ROOT, rel), "utf8"))) importers.push(rel);
+    }
+  })("functions");
+  t("an approval gates nothing yet: only the owner's list and the owner's route read it",
+    importers.sort().join(" | ") === ["functions/admin/[[path]].js", "functions/api/admin/[[route]].js"].join(" | "), importers.join(" | "));
+  console.log("        (not proved here: that D1 answers these queries as SQLite does. That is a live check's to prove.)");
 }
 
 /* ---- 7. the page layer ----------------------------------------------------------- */

@@ -95,7 +95,17 @@ const OUT = path.join(process.cwd(), "data", SET.sql);
  * change rather than after it. Dropping the 90 without it would have left the
  * importer weaker than it was. */
 const LOOKBACK_DAYS = 7;    // an ANSWER must not reappear inside this window
-const MAX_CHARS = 16;       // past this the answer row wraps on a phone
+/* 24, AND IT WAS 16 UNTIL 27 NOV 2026. Sixteen was where the TYPED answer row
+   wrapped on a phone, and it outlived typing by two months because nothing in
+   the bank was longer than 15. The first row that was, a manager whose name
+   runs to twenty letters, had been cut to his surname to fit; the owner: "Its
+   quick fire, show the full name". Four options are full-width buttons, not a
+   row of letter boxes, and what they hold is measured rather than assumed:
+   tools/lock_test.mjs plays the quiz screen at 360 pixels wide with a
+   24-letter option (tools/lock_fixtures.mjs OPTIONS) and requires the screen
+   to stay locked with nothing clipped. The fixture's longest option and this
+   number move together. */
+const MAX_CHARS = 24;
 const PER_BOARD = CONFIG.QUESTIONS_PER_DAILY;   // an XI of questions
 const BENCH = CONFIG.SUBS_PER_DAILY;            // one bench question per substitution
 

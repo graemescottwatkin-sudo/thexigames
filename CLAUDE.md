@@ -258,7 +258,7 @@ and diagnose before anything ships. Never push past a red gate.
 - `results`/`plays` sanity via wrangler if relevant:
   `npx wrangler d1 execute crosswordxi --remote --command="..."`.
   **Never run a migration that is already applied** — `ALTER TABLE` is not
-  idempotent. Migration state: **001–056 all applied** (as of 11 Oct 2026 —
+  idempotent. Migration state: **001–057 all applied** (as of 6 Dec 2026 —
   check production; 024 only since 29 Sep, 048, 051, 052 and 053 since 30 Sep, see
   below; 050 `fr_sc_board` verified present 30 Sep) — 035 (QuickFire text
   ids), 036 and 038 (Codeword and its rounds), 037 and 039 (QuickFire rounds
@@ -376,6 +376,17 @@ and diagnose before anything ships. Never push past a red gate.
   the code that reads it, and verified from production the same minute: the
   table, both indexes and all seven columns present. It is one `CREATE TABLE
   IF NOT EXISTS` and two `CREATE INDEX IF NOT EXISTS`, so it is safe to re-run.
+  057 (`board_approval`: which boards the owner has approved, each with a
+  fingerprint of the board as it was, so a board that changes afterwards needs
+  approving again; by the owner's request of 1 Dec 2026, "we need an approve
+  boards, only ones I have approved go on it / Then also a backlog where these
+  need approving") was applied 6 Dec 2026 on the owner's go ("go for the table
+  and push"), before the code that writes it shipped. It was verified from
+  production the same minute: the table and all five columns present, primary
+  key `(game, day)`, zero rows. It is one `CREATE TABLE IF NOT EXISTS`, so it
+  is safe to re-run. NOTHING READS IT TO DECIDE WHAT A PLAYER IS SERVED: it
+  feeds the "To approve" list at /admin/ and no more, until the owner rules on
+  what an unapproved day shows.
   A STALE MIGRATION NUMBER IS THE MOST DANGEROUS FIGURE IN THIS FILE, because
   the sentence immediately before it tells you never to re-run an applied one
   and `ALTER TABLE` is not idempotent — so a reader trusting "034" could

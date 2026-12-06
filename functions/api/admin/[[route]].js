@@ -13,6 +13,7 @@ import { hasDB, serverToday } from "../../_lib/db.js";
 import { currentUser, csrfOk, newId } from "../../_lib/auth.js";
 import { dailyNumber, dailyKey } from "../../_lib/daily.js";
 import { validPlayGame, reportableGames, GATE_CAMPAIGN } from "../../_lib/games.js";
+import { recordApproval } from "../../_lib/board-approval.js";
 
 async function requireAdmin(request, env) {
   if (!hasDB(env)) return { error: bad("Accounts are not configured.", 503) };
@@ -803,6 +804,16 @@ export async function onRequest({ request, env, params }) {
     await env.DB.prepare(
       "INSERT INTO review_flags (id, game, day, verdict, question_id, clue, item, note, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(id, game, day, verdict, questionId, clue, item, note, me.id).run();
+    /* THE MARK IS OF A BOARD, NOT OF A DAY (the owner, 1 Dec 2026: "only ones
+       I have approved go on it"). The row above is what was said; this is the
+       state, bound to the board's fingerprint so a board that changes after
+       approval needs approving again (functions/_lib/board-approval.js). It
+       reports rather than refuses: with 057 not applied the mark is kept in
+       review_flags exactly as before, and `approval` says "unrecorded". */
+    if (BOARD.includes(verdict)) {
+      const approval = await recordApproval(env, { game, day, on: verdict === "approved", by: me.id });
+      return json({ ok: true, id, approval });
+    }
     return json({ ok: true, id });
   }
   if (route === "review-flags" && request.method === "GET") {
