@@ -62,6 +62,13 @@ const PATH = gamePath(GAME);
    run only while the game is listed. */
 const MIN_ASSERTIONS = 18;
 
+/* PAUSED BY THE OWNER, WHO SAID SO: "Pause it", 21 December 2026, of the game's
+   boards ending on this day. While it lasts, no board today is right, and it is
+   asserted as strictly as a board is. It excuses ONLY this ending: a calendar
+   that stops on any other day still fails, and the day a board is served again
+   the ordinary checks run with no edit here. */
+const PAUSED_AFTER = "2026-12-23";
+
 const expectAt = process.argv.indexOf("--expect");
 const EXPECT = expectAt > -1 ? process.argv[expectAt + 1] : null;
 
@@ -145,8 +152,21 @@ t(LISTING.listed ? "and it names this game and links to it, on the Friends team 
 
 /* ---- the board ---- */
 const daily = await get("/api/whoami/whoami_fr/daily");
-t("the daily answers 200 rather than a 500", daily.status === 200,
+const archived = daily.status === 404 ? await get("/api/whoami/whoami_fr/archive") : null;
+const paused = !!(archived && archived.json && archived.json.lastDay === PAUSED_AFTER && archived.json.today > PAUSED_AFTER);
+t(paused ? "the game is paused, and the daily says there is no board rather than failing"
+         : "the daily answers 200 rather than a 500",
+  paused ? /no board published/.test(daily.text) : daily.status === 200,
   daily.status === 200 ? "" : daily.text.slice(0, 160));
+if (paused) {
+  const past = (archived.json.boards || []).map((b) => b.day);
+  t("and its past boards are still listed, none later than the last",
+    past.length > 0 && past[0] === PAUSED_AFTER && past.every((d) => d <= PAUSED_AFTER),
+    past.length + " board(s), last " + past[0]);
+  const old = await get("/api/whoami/whoami_fr/daily?date=" + PAUSED_AFTER);
+  t("and the last one can still be played", old.status === 200 && !!old.json && !!old.json.board &&
+    old.json.board.doors.length === 5, String(old.status));
+}
 
 /* THE THREE APPLIED-BY-HAND THINGS, TOLD APART. A 500 naming a table is a
    migration that never ran; a 404 is tables with no rows in them. They need
@@ -155,7 +175,7 @@ t("the daily answers 200 rather than a 500", daily.status === 200,
 if (daily.status === 500 && /no such table/i.test(daily.text)) {
   console.log("      ^ migration 044 has not been applied to production");
 }
-if (daily.status === 404) {
+if (daily.status === 404 && !paused) {
   console.log("      ^ the tables exist but today has no board: the deck or the " +
               "calendar has not been imported, or the calendar has run out");
 }

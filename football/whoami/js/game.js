@@ -92,6 +92,9 @@ var BUILD = "v002a";
         hero.querySelector(".hc-note").textContent = said[1];
         var state = hero.querySelector(".hc-state");
         if (state) state.textContent = "";
+        /* No board, so nothing to start: the button would still look live. */
+        var cta = hero.querySelector(".hc-cta");
+        if (cta) cta.remove();
       }
     });
 })();

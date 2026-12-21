@@ -625,6 +625,26 @@ console.log("\n=== Nothing on screen says undefined, or football ===");
   t("and no football vocabulary", hit.length === 0, hit.join(", ") || "none");
 }
 
+/* A DAY WITH NO BOARD. The owner paused the game after 23 December 2026 ("Pause
+   it"), so this is a state players see, for as long as the pause lasts. */
+console.log("\n=== A day with no board ===");
+{
+  const db = makeDB();
+  const real = db.prepare.bind(db);
+  let asked = 0;
+  db.prepare = (sql) => {
+    if (!/FROM fr_wa_board b/.test(sql)) return real(sql);
+    asked++;
+    return { bind: () => ({ all: async () => ({ results: [] }), first: async () => null }) };
+  };
+  const q = await open({ db });
+  const hero = q.$("waToday");
+  t("PRECONDITION: the page asked for today's board and got none", asked > 0 && q.calls.includes("/api/whoami/whoami_fr/daily"));
+  t("the page says there is no board today", /No board today/.test(q.text(hero)) && /no board for today/.test(q.text(hero)), q.text(hero));
+  t("the card cannot be pressed, and offers no Start button", hero.disabled && !hero.querySelector(".hc-cta") && !/Start/.test(q.text(hero)));
+  t("PRECONDITION: a day WITH a board does offer one", !!(await open()).w.document.querySelector("#waToday .hc-cta"));
+}
+
 console.log("\n=== Only the Friends tables were touched ===");
 {
   const off = p.calls.filter((c) => c.startsWith("/api/whoami/") && !c.startsWith("/api/whoami/whoami_fr/"));
