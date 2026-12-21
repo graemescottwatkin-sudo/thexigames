@@ -419,26 +419,38 @@ if (d && d.puzzle) {
    the gate a date directly, so it can only prove the arithmetic; this is
    where the QUERY is proved.
 
-   Derived rather than pinned: a board is behind the wall only if it RAN more
-   than the free window ago, and a board that ran that long ago is published
-   in the answers index by the same window. So a board in the catalogue that
-   the answers index does not list, and that is not today's, must open. */
+   ASKED OF THE REFUSAL, since 21 December 2026. It was derived from the
+   answers index -- a board that ran long enough ago to be walled was always
+   published there -- and that stopped being true when the index began again at
+   No. 1 on 18 December: 87 boards that HAD run were refused, correctly, and
+   this failed for it. The refusal says how old it thinks the board is, so it
+   is held to that: older than the free window, and no older than the game. A
+   board that never ran reads as older than the launch, which is the fault. */
 {
   const cat = await get("/api/wordsearch/catalog");
   const body = cat.status === 200 ? await cat.json() : null;
   const ids = ((body && body.boards) || []).map((b) => b.id);
-  const published = new Set(listed);
-  const candidates = ids.filter((id) => !published.has(id) &&
-    !(d && d.puzzle && id === d.puzzle.id)).slice(0, 6);
+  const candidates = ids.filter((id) => !(d && d.puzzle && id === d.puzzle.id));
   t("the free-play catalogue is served",
     ids.length > 0 || catalogMayBeEmpty,
     ids.length + " boards" + (ids.length === 0 ? " — day one" : ""));
   if (candidates.length) {
-    const codes = [];
-    for (const id of candidates) codes.push((await get("/api/wordsearch/puzzle?id=" + id)).status);
-    t("and a board it lists that has never run opens without an account",
-      codes.every((c) => c === 200),
-      candidates.map((id, i) => id + " -> " + codes[i]).join(", "));
+    const age = Math.floor((Date.parse(todayIs + "T00:00:00Z") - Date.parse(LAUNCH_DAY + "T00:00:00Z")) / 86400000);
+    let opened = 0, walled = 0;
+    const wrong = [];
+    for (let i = 0; i < candidates.length; i += 8) {
+      await Promise.all(candidates.slice(i, i + 8).map(async (id) => {
+        const r = await get("/api/wordsearch/puzzle?id=" + id);
+        if (r.status === 200) { opened++; return; }
+        const no = r.status === 401 ? await r.json() : {};
+        if (no.needsAccount && no.daysBack > no.freeDays && no.daysBack <= age) walled++;
+        else wrong.push(id + " -> " + r.status + " daysBack " + no.daysBack);
+      }));
+    }
+    t("every catalogue board opens without an account, or ran before the free window and since the launch",
+      wrong.length === 0,
+      wrong.length ? wrong.slice(0, 6).join(", ") : opened + " open, " + walled + " ask for an account");
+    t("and some of them do open", opened > 0, opened + " of " + candidates.length);
   } else {
     /* Nothing to open is a failure once boards exist, and simply the truth on
        the launch day, when none has run. */

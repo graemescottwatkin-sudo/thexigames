@@ -34,7 +34,7 @@ const readRoot = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
 /* WHAT IS LIVE. Not a sentinel — a constant nothing moves is a comparison
    against nothing. Set on the first deploy after launch and never backwards. */
-const LAST_SHIPPED = "v002e";
+const LAST_SHIPPED = "v002f";
 /* THE HALF THAT CARRIES THE LAW. A version number can only refuse a tag that
    goes BACKWARDS; it cannot see changed bytes under a tag that has not moved,
    which is the common case and the dangerous one.
@@ -44,7 +44,7 @@ const LAST_SHIPPED = "v002e";
    shape tools/post_deploy.mjs recognises and overwrites with the real hash of
    the bytes it has just confirmed live, and until then the tag comparison
    above carries the law on its own because the tree is ahead of live. */
-const LAST_SHIPPED_ASSETS = "82b33b23c51e5595";
+const LAST_SHIPPED_ASSETS = "6da4a87a850d211b";
 
 console.log("Ballpark XI — gate\n");
 

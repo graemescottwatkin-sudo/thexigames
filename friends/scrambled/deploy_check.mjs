@@ -30,8 +30,8 @@ const DIR = "friends/scrambled";
 const NAME = "Scrambled XI: Friends";
 const PREFIX = "xifs.";
 const CYPHER = "";                       // "?cy=1" for the vowels page
-const LAST_SHIPPED = "v001c";
-const LAST_SHIPPED_ASSETS = "932a816797e434b0";
+const LAST_SHIPPED = "v001d";
+const LAST_SHIPPED_ASSETS = "aeebbb642ae90bc6";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {

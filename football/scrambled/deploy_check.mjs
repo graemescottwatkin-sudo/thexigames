@@ -35,8 +35,8 @@ const has = (p) => fs.existsSync(path.join(ROOT, p));
 
 /* WHAT IS LIVE. Bump both after a deploy, with tools/post_deploy.mjs, which
    derives them from the live page rather than trusting anyone's memory. */
-const LAST_SHIPPED = "v003i";
-const LAST_SHIPPED_ASSETS = "4803d59c4c136889";
+const LAST_SHIPPED = "v003j";
+const LAST_SHIPPED_ASSETS = "e028c2029e4e680d";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {

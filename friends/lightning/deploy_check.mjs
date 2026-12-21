@@ -42,8 +42,8 @@ const NAME = "Lightning Round";            // what must appear nowhere else whil
 const PREFIX = "xifl.";
 
 /* WHAT IS LIVE. Bump both after a deploy with tools/post_deploy.mjs. */
-const LAST_SHIPPED = "v001i";
-const LAST_SHIPPED_ASSETS = "3af1a47fa0b357ce";
+const LAST_SHIPPED = "v001j";
+const LAST_SHIPPED_ASSETS = "0f0b381b22cafe5b";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {

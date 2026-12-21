@@ -31,8 +31,8 @@ const GAME = "quickfire_fr";
 const DIR = "friends/quickfire";
 const NAME = "QuickFire XI: Friends";
 const PREFIX = "xifq.";
-const LAST_SHIPPED = "v001e";
-const LAST_SHIPPED_ASSETS = "ef8bac45d99f33b5";
+const LAST_SHIPPED = "v001f";
+const LAST_SHIPPED_ASSETS = "661a5517e9267dd0";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {

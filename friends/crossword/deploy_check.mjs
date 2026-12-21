@@ -46,8 +46,8 @@ const DIR = "friends/crossword";
 
 /* WHAT IS LIVE. Bump both after a deploy with tools/post_deploy.mjs, which
    derives them from the live page rather than trusting anyone's memory. */
-const LAST_SHIPPED = "v003e";
-const LAST_SHIPPED_ASSETS = "ac5bc2798cf94d19";
+const LAST_SHIPPED = "v003f";
+const LAST_SHIPPED_ASSETS = "05bca8c26d0749c0";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {
