@@ -31,7 +31,7 @@
  * window need an account to play, which is archive.js's rule, and the page
  * says so in the game's own words rather than restating the number.
  */
-import { PERMA_GAMES, boardKeys, permalinkPath, gamePath, themeOf, themeHubPath } from "./permalink.js";
+import { PERMA_GAMES, boardKeys, permalinkPath, noOfKey, gamePath, themeOf, themeHubPath } from "./permalink.js";
 import { isListed } from "./games.js";
 import { dailyDayKey } from "./daily.js";
 import { FREE_ARCHIVE_DAYS } from "./archive.js";
@@ -48,7 +48,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
    midnight, and any formatter that applies a timezone moves it to the day
    before. The same reasoning, and the same fix, as dayLabel in permalink.js. */
 function partsOf(key) {
-  const day = dailyDayKey(key);
+  const day = dailyDayKey(noOfKey(key));
   if (!day) return null;
   const [y, m, d] = String(day).split("-");
   const month = MONTHS[Number(m) - 1];

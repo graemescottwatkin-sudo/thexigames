@@ -23,7 +23,8 @@ import { onRequestPost as revealPost } from "../../functions/api/scrambled/revea
 import { onRequestPost as roundPost } from "../../functions/api/scrambled/round.js";
 import { FR_SC_BOARDS } from "../../functions/_lib/fr-sc-boards.js";
 import { boardForNumber } from "../../functions/_lib/sc-board.js";
-import { launchNumber } from "../../functions/_lib/games.js";
+import { firstBoard } from "../../functions/_lib/games.js";
+import { shownNo } from "../../functions/_lib/daily.js";
 
 export async function journey({ dir, id, prefix, cypher }) {
   let pass = 0, fail = 0;
@@ -33,7 +34,7 @@ export async function journey({ dir, id, prefix, cypher }) {
   };
   const settle = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
 
-  const FIRST = launchNumber("scrambled_fr");
+  const FIRST = firstBoard("scrambled_fr");
   const cy = cypher === "consonants";
   const board = boardForNumber(FIRST, FR_SC_BOARDS, cypher || null, "frsc");
   t("PRECONDITION: the ring's first day has a board, and it is a list of five",
@@ -63,7 +64,7 @@ export async function journey({ dir, id, prefix, cypher }) {
   }
 
   const dom = new JSDOM(fs.readFileSync(`${dir}/index.html`, "utf8"), {
-    url: `${ORIGIN}/${dir}/?no=${FIRST}`, runScripts: "outside-only", pretendToBeVisual: true,
+    url: `${ORIGIN}/${dir}/?no=${shownNo(FIRST)}`, runScripts: "outside-only", pretendToBeVisual: true,
   });
   const { window } = dom;
   const doc = window.document;
@@ -73,7 +74,7 @@ export async function journey({ dir, id, prefix, cypher }) {
   const shared = [];
   Object.defineProperty(window.navigator, "share", { configurable: true,
     value: (o) => { shared.push(o && o.text); return Promise.resolve(); } });
-  for (const f of ["shared/xi-plays.js", "shared/xi-keys.js", "shared/xi-fulltime.js",
+  for (const f of ["shared/xi-number.js", "shared/xi-plays.js", "shared/xi-keys.js", "shared/xi-fulltime.js",
     "friends/scrambled/js/config.js", "friends/scrambled/js/scoring.js", `${dir}/js/game.js`]) {
     window.eval(fs.readFileSync(f, "utf8"));
   }

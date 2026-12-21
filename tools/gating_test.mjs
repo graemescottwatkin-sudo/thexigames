@@ -20,7 +20,7 @@ import {
   mayOpenArchive, archiveRefusal,
 } from "../functions/_lib/archive.js";
 import { ANSWERS_AFTER_DAYS, dailyNumber, utcDay } from "../functions/_lib/daily.js";
-import { launchNumber, LAUNCHED } from "../functions/_lib/games.js";
+import { launchNumber, firstBoard, LAUNCHED } from "../functions/_lib/games.js";
 import { onRequestGet as crosswordDaily } from "../functions/api/daily.js";
 import { onRequestGet as scrambledDaily } from "../functions/api/scrambled/daily.js";
 import { onRequestGet as hiloDaily } from "../functions/api/hilo/daily.js";
@@ -214,7 +214,7 @@ const today = dailyNumber();
    the gate. A game can legitimately be too young to have one, and that is
    said out loud below rather than clamped away. */
 const oldFor = (game) => {
-  const from = launchNumber(game) || 1;
+  const from = firstBoard(game) || 1;
   const newestGated = today - (FREE_ARCHIVE_DAYS + 1);
   return newestGated >= from ? newestGated : null;
 };
@@ -246,8 +246,9 @@ const DOORS = [
   },
   {
     game: "hilo",
+    old: oldFor("hilo"),
     oldOne: (env, who) => {
-      const d = new Date(Date.parse(utcDay() + "T00:00:00Z") - (FREE_ARCHIVE_DAYS + 5) * 86400000)
+      const d = new Date(Date.parse(utcDay() + "T00:00:00Z") - (FREE_ARCHIVE_DAYS + 1) * 86400000)
         .toISOString().slice(0, 10);
       return ask(hiloDaily, "https://x/api/hilo/daily?day=" + d, env, who("https://x/api/hilo/daily?day=" + d));
     },
@@ -285,8 +286,8 @@ for (const door of DOORS) {
      stops being taken, without anyone editing the suite. */
   if (door.old === null) {
     t(`${door.game}: is too young to have a board beyond the window`,
-      today - (launchNumber(door.game) || 1) <= FREE_ARCHIVE_DAYS,
-      `launched #${launchNumber(door.game)}, today #${today}`);
+      today - (firstBoard(door.game) || 1) <= FREE_ARCHIVE_DAYS,
+      `oldest #${firstBoard(door.game)}, today #${today}`);
     const fresh0 = await door.recentOne(guestEnv, signedOut);
     t(`${door.game}: and every board it has is open to a guest`,
       fresh0.status !== 401 && !(fresh0.body && fresh0.body.needsAccount),

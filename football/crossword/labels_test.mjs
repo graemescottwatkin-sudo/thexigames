@@ -26,7 +26,7 @@ import { localResources } from "../../tools/local_resources.js";
 import { onRequestGet as apiDaily } from "../../functions/api/daily.js";
 import { onRequestGet as apiCategories } from "../../functions/api/categories.js";
 import { onRequestGet as apiStatus } from "../../functions/api/status.js";
-import { dailyNumber, dailyDayKey } from "../../functions/_lib/daily.js";
+import { dailyNumber, dailyDayKey, shownNo, FIRST_NO } from "../../functions/_lib/daily.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(DIR, "..", "..");
@@ -52,7 +52,8 @@ const REAL = { "/api/daily": apiDaily, "/api/categories": apiCategories, "/api/s
 const NOW = Date.now();
 const SERVER_DATE = new Date(NOW).toUTCString();
 const TODAY_NO = dailyNumber(NOW);
-const PAST_NO = TODAY_NO - 3;
+/* Three days back, or the oldest board on offer while the count is young. */
+const PAST_NO = Math.max(FIRST_NO, TODAY_NO - 3);
 
 let user = null;
 let accountResults = [];
@@ -146,7 +147,7 @@ console.log("a) and b): My Season, with a result the account holds");
 console.log("\nd) and c): a board three days old, at its own address");
 {
   user = null; accountResults = [];
-  const dom = await open("/football/crossword/daily/" + PAST_NO, drawn);
+  const dom = await open("/football/crossword/daily/" + shownNo(PAST_NO), drawn);
   const d = dom.window.document;
   const strap = txt(d, "strapText"), mode = txt(d, "kickMode"), note = txt(d, "kickNote");
   t("the page opened that board", /daily/i.test(strap) || mode.length > 0, strap || mode);

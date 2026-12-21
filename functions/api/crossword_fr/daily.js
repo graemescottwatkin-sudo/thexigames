@@ -24,7 +24,7 @@
 
 import { json, bad, publicPuzzle, cellKey } from "../../_lib/puzzle.js";
 import { dailyNumber, dailyDayKey, ANSWERS_AFTER_DAYS } from "../../_lib/daily.js";
-import { launchNumber } from "../../_lib/games.js";
+import { launchNumber, firstBoard } from "../../_lib/games.js";
 import { storedNo, lastPublicNo } from "../../_lib/fr-board.js";
 import {
   mayOpenArchive, archiveRefusal, daysBack, FREE_ARCHIVE_DAYS,
@@ -81,6 +81,8 @@ export async function onRequestGet(context) {
 
   const no = asked === null ? today : Number(asked);
   if (!Number.isInteger(no) || no < 1) return bad("Not a board number.");
+  /* Before the oldest board the game still offers (games.js): not a board. */
+  if (no < (firstBoard(GAME) || 1)) return bad("No board.", 404);
   if (today !== null && no > today) return bad("That board is not out yet.", 403);
 
   /* The archive rule LIVES in _lib/archive.js and is not restated here — today

@@ -157,7 +157,7 @@ console.log("\n=== A run ===");
 {
   const env = { DB: d1() };
   load(env, synthetic());
-  const T0 = Date.parse("2026-09-28T12:00:00Z");
+  const T0 = Date.parse("2026-12-18T12:00:00Z");
 
   const r = await startRun(env, { mode: "daily", now: T0 });
   t("a daily starts with the full clock", r.msLeft === RUN_MS);
@@ -222,41 +222,41 @@ console.log("\n=== A run ===");
   const run2 = await getRun(env, r2.runId);
   t("everyone gets the same daily", run2.seq === (await getRun(env, r.runId)).seq);
   env.DB.raw.exec("DELETE FROM fr_lr_question WHERE id LIKE 'M%' AND id > 'MXX0250'");
-  const kept = await dailySeq(env, "2026-09-28");
+  const kept = await dailySeq(env, "2026-12-18");
   t("and a rebuilt pool does not change today's", JSON.stringify(kept) === run2.seq);
 }
 
 console.log("\n=== Which board a number is ===");
 {
-  const LAUNCH = Date.parse("2026-09-28T12:00:00Z");      // board 11, launch day
-  const LATER = Date.parse("2026-10-02T09:00:00Z");       // board 15
+  const LAUNCH = Date.parse("2026-12-18T12:00:00Z");      // family 92, shown as No. 1
+  const LATER = Date.parse("2026-12-22T09:00:00Z");       // family 96
   t("today's board, unasked, is today's number and day",
-    JSON.stringify(boardFor(null, LATER)) === JSON.stringify({ no: 15, day: "2026-10-02", isToday: true }));
+    JSON.stringify(boardFor(null, LATER)) === JSON.stringify({ no: 96, day: "2026-12-22", isToday: true }));
   t("a past board is its own day, not today's",
-    JSON.stringify(boardFor(12, LATER)) === JSON.stringify({ no: 12, day: "2026-09-29", isToday: false }));
-  t("the launch day's board is the first there is", boardFor(11, LATER) && boardFor(10, LATER) === null);
-  t("tomorrow's is no board", boardFor(16, LATER) === null);
-  t("and a number that is not a number is no board", boardFor("x", LATER) === null && boardFor(12.5, LATER) === null);
+    JSON.stringify(boardFor(93, LATER)) === JSON.stringify({ no: 93, day: "2026-12-19", isToday: false }));
+  t("the restart's board is the first there is", boardFor(92, LATER) && boardFor(91, LATER) === null);
+  t("tomorrow's is no board", boardFor(97, LATER) === null);
+  t("and a number that is not a number is no board", boardFor("x", LATER) === null && boardFor(93.5, LATER) === null);
 
   const env = { DB: d1() };
   load(env, synthetic());
-  const past = await startRun(env, { mode: "daily", no: 12, now: LATER });
+  const past = await startRun(env, { mode: "daily", no: 93, now: LATER });
   const pastRun = await getRun(env, past.runId);
-  t("a past board is played as its own day's run", past.no === 12 && past.isToday === false && pastRun.play_date === "2026-09-29");
+  t("a past board is played as its own day's run", past.no === 93 && past.isToday === false && pastRun.play_date === "2026-12-19");
   t("dealt from that day's seed, the same run everybody got",
-    pastRun.seq === JSON.stringify(await dailySeq(env, "2026-09-29")) && pastRun.seed === "daily:2026-09-29");
-  t("a board from the future does not start", (await startRun(env, { mode: "daily", no: 16, now: LATER })).error === "no such board");
-  t("nor one from before the launch", (await startRun(env, { mode: "daily", no: 10, now: LAUNCH })).error === "no such board");
+    pastRun.seq === JSON.stringify(await dailySeq(env, "2026-12-19")) && pastRun.seed === "daily:2026-12-19");
+  t("a board from the future does not start", (await startRun(env, { mode: "daily", no: 97, now: LATER })).error === "no such board");
+  t("nor one from before the restart", (await startRun(env, { mode: "daily", no: 91, now: LAUNCH })).error === "no such board");
   const fin = await finishRun(env, pastRun, LATER + RUN_MS + 1000);
-  t("and its result names its board", fin.no === 12 && fin.day === "2026-09-29");
+  t("and its result names its board", fin.no === 93 && fin.day === "2026-12-19");
 }
 
 console.log("\n=== Practice and what has been seen ===");
 {
   const env = { DB: d1() };
   load(env, synthetic());
-  const T0 = Date.parse("2026-09-28T12:00:00Z");
-  const daily = await dailySeq(env, "2026-09-28");
+  const T0 = Date.parse("2026-12-18T12:00:00Z");
+  const daily = await dailySeq(env, "2026-12-18");
   const p = await startRun(env, { mode: "practice", userId: "u1", now: T0 });
   const run = await getRun(env, p.runId);
   const seq = JSON.parse(run.seq);

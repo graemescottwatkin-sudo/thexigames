@@ -64,6 +64,9 @@ const GLOBALS = new Set([
   "globalThis","undefined","NaN","Infinity","arguments","this","eval",
   "Uint8Array","Uint16Array","Uint32Array","Int8Array","Int16Array","Int32Array",
   "Float32Array","Float64Array","ArrayBuffer","DataView",
+  /* The one shared file that puts its name on the page itself rather than
+     declaring it at the top level (shared/xi-number.js, root.XINo). */
+  "XINo",
   /* CommonJS guards: engine.js exports both ways so it can be required. */
   "module","exports","require",
 ]);

@@ -19,7 +19,7 @@ import { onRequestGet as hilo } from "../functions/football/hilo/answers/[[path]
 import { onRequestGet as crossword } from "../functions/football/crossword/answers/index.js";
 import { dailyNumber, dailyDayKey, ANSWERS_AFTER_DAYS, answersAvailable } from "../functions/_lib/daily.js";
 import { publishedNumbers, dayIsPublished } from "../functions/_lib/answers-page.js";
-import { launchNumber } from "../functions/_lib/games.js";
+import { firstBoard } from "../functions/_lib/games.js";
 
 let pass = 0, fail = 0;
 const t = (n, ok, d) => { ok ? pass++ : fail++; console.log(`${ok ? "  ok  " : "FAIL  "}${n}${d ? "  — " + d : ""}`); };
@@ -78,9 +78,9 @@ console.log("\nThe seal is the family's one window");
      board 7 and the other on board 10. */
   for (const g of ["crossword", "scrambled", "vowels"]) {
     const list = publishedNumbers(g);
-    t(`${g}: no published board is from before it launched`,
-      list.every((no) => no >= launchNumber(g)),
-      `launched #${launchNumber(g)}, lowest published #${list.length ? Math.min(...list) : "none"}`);
+    t(`${g}: no published board is from before its oldest on offer`,
+      list.every((no) => no >= firstBoard(g)),
+      `oldest #${firstBoard(g)}, lowest published #${list.length ? Math.min(...list) : "none"}`);
   }
   /* A DAY-SCHEDULED GAME ASKS THE SAME QUESTION IN DAYS. HiLo is keyed by day
      and the other two by number; if they had separate rules they would drift
@@ -143,10 +143,10 @@ console.log("\nA published board gives its answers, and nothing it should not");
        the launch once the clock has moved past the window. */
     const later = publishedNumbers("scrambled", Date.now() + 30 * 86400000);
     t("the index says the game is new rather than looking broken",
-      (await call(scrambled, [])).text.includes("The game is new"));
+      (await call(scrambled, [])).text.includes("No board is that old yet"));
     t("and the first board it will ever publish is the one it launched on",
-      later.length > 0 && Math.min(...later) === launchNumber("scrambled"),
-      `#${later.length ? Math.min(...later) : "none"} vs launch #${launchNumber("scrambled")}`);
+      later.length > 0 && Math.min(...later) === firstBoard("scrambled"),
+      `#${later.length ? Math.min(...later) : "none"} vs oldest #${firstBoard("scrambled")}`);
   } else {
     const r = await call(scrambled, [String(open)]);
     t("a published board is a page", r.status === 200, String(r.status));
@@ -179,7 +179,7 @@ console.log("\nThe two that already had one are untouched");
      and the block above asserts. Exactly one of the two, so a blank page
      satisfies neither. */
   const listed = (r.text.match(/answers\/\d+/g) || []).length > 0;
-  const isNew = /The game is new/.test(r.text);
+  const isNew = /No board is that old yet/.test(r.text);
   t("and still lists its published boards", listed !== isNew,
     listed ? "lists published boards" : "nothing past the seal yet, and says so");
 }

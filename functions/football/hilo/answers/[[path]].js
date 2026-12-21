@@ -24,9 +24,10 @@ const boardForDay = (bank, day) => {
   return id ? boardById(bank, id) : null;
 };
 import {
-  answersIndex, answersBoard, dayIsPublished, sealed,
+  answersIndex, answersBoard, publishedNumbers, dayIsPublished, sealed,
 } from "../../../_lib/answers-page.js";
-import { dailyNumber, dailyDayKey, answersAvailable } from "../../../_lib/daily.js";
+import { dailyDayKey } from "../../../_lib/daily.js";
+import { keyOfNo } from "../../../_lib/permalink.js";
 
 const NAME = "HiLo XI";
 const GAME = "hilo";
@@ -43,20 +44,20 @@ export async function onRequestGet({ env, params }) {
   if (parts.length > 1) return sealed();
 
   const bank = await loadBank(env);
-  const today = dailyNumber();
 
   if (!parts.length) {
-    /* Every day the schedule has, back to board one, that is past the seal. */
+    /* Every day the schedule has that is past the seal, back to the oldest
+       board the game still offers -- publishedNumbers, the same list
+       dayIsPublished answers a single day from. */
     const published = [];
-    for (let no = today; no >= 1; no--) {
+    for (const no of publishedNumbers(GAME)) {
       const day = dailyDayKey(no);
-      if (!day || !answersAvailable(no, today)) continue;
       const board = boardForDay(bank, day);
       if (!board) continue;
       /* The permalink key is the board NUMBER, even here where the answers
          are addressed by day: one address shape for every game, decided on
          6 Sep 2026. The number is already in hand — it is the loop. */
-      published.push({ key: day, board: String(no),
+      published.push({ key: day, board: keyOfNo(no),
                        label: dayLabel(day) + " — " + board.category });
     }
     return answersIndex({ game: GAME, name: NAME, published });

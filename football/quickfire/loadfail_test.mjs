@@ -55,6 +55,7 @@ async function render({ status, hash = "", network = false }) {
         status,
         json: () => Promise.resolve({}),
       });
+  w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
   w.eval(bootstrap);
   await new Promise((r) => setTimeout(r, 0));      // let the rejected promise settle
   const card = w.document.querySelector("#screenLoading .pmCard");

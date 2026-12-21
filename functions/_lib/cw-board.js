@@ -24,6 +24,7 @@
  * solvable without being played.
  */
 import { utcDay, dailyDayKey } from "./daily.js";
+import { firstBoard } from "./games.js";
 
 export function hasDB(env) { return !!(env && env.DB); }
 
@@ -95,6 +96,8 @@ export async function boardByNo(env, no, today) {
  * also what bounds it: a day at or before today, or nothing. */
 export async function boardByFamilyNo(env, familyNo, today) {
   if (!hasDB(env) || !Number.isInteger(familyNo) || familyNo < 1) return null;
+  /* Before the oldest board the game still offers (games.js): not a board. */
+  if (familyNo < firstBoard("codeword")) return null;
   const day = dailyDayKey(familyNo);
   if (!day || day > String(today)) return null;
   return await boardForDay(env, day);

@@ -15,7 +15,7 @@
  *   - no practice. There is now an archive picker and a finals catalogue; what
  *     is still missing is a practice mode, which this game may never want.
  */
-var BUILD = "v003i";
+var BUILD = "v003j";
 
 (function () {
   "use strict";
@@ -139,10 +139,14 @@ var BUILD = "v003i";
   function renderLanding() {
     var today = state.todayNo || 0;
     if (today > 0) {
+      /* FROM THE OLDEST BOARD ON OFFER, which the server names with the board
+         (`first`), and not from 1: the count restarted on 18 December 2026 and
+         the boards before it are gone from every list. */
+      var count = today - firstNo() + 1;
       var utc = dateForNo(today).getTime();
-      var pick = (Math.floor(utc / 604800000) % today) + 1;
-      $("homeFeaturedName").textContent = "Board #" + pick;
-      $("homeFeaturedState").textContent = "One of " + today + " released";
+      var pick = firstNo() + (Math.floor(utc / 604800000) % count);
+      $("homeFeaturedName").textContent = "Board #" + XINo.shown(pick);
+      $("homeFeaturedState").textContent = "One of " + count + " released";
       /* ONE NAMED BOARD, SO THE CLICK IS THE ANSWER. This reloaded the page at
          the board's permalink, which opened its start card and asked to be
          clicked again — the same two steps as the daily, for a card that has
@@ -150,7 +154,7 @@ var BUILD = "v003i";
       $("homeFeatured").onclick = function () {
         openBoard({ kind: "daily", no: pick }, { play: true });
       };
-      $("homePreviousCount").textContent = today + " boards so far";
+      $("homePreviousCount").textContent = count + (count === 1 ? " board so far" : " boards so far");
     }
     renderForm();
     fillClubs();
@@ -202,6 +206,7 @@ var BUILD = "v003i";
     var n = new Date();
     return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
   }
+  function firstNo() { return state.firstNo || XINo.FIRST; }
   function anchor() { return dayAnchor || { no: state.todayNo || 0, ms: todayUTC() }; }
   function dateForNo(no) { var a = anchor(); return new Date(a.ms + (no - a.no) * DAY_MS); }
   function noForDate(ms) { var a = anchor(); return a.no + Math.round((ms - a.ms) / DAY_MS); }
@@ -273,7 +278,7 @@ var BUILD = "v003i";
     for (i = 1; i <= days; i++) {
       var no = noForDate(Date.UTC(first.y, first.m, i));
       var cls = "xic-cal-cell", body = "";
-      if (no < 1 || no > today) {
+      if (no < firstNo() || no > today) {
         cls += " none";
       } else if (played[no]) {
         cls += " done";
@@ -294,21 +299,21 @@ var BUILD = "v003i";
         cls += " open";
       }
       out.push('<button type="button" class="' + cls + '" data-no="' +
-        (no >= 1 && no <= today ? no : "") + '"><span>' + i + "</span>" + body + "</button>");
+        (no >= firstNo() && no <= today ? no : "") + '"><span>' + i + "</span>" + body + "</button>");
     }
     grid.innerHTML = out.join("");
 
     /* Never past the month today falls in, and never before the first board:
        an arrow that does nothing is worse than one that is plainly off. */
     var thisMonth = monthOf(dateForNo(today || 1));
-    var firstEver = monthOf(dateForNo(1));
+    var firstEver = monthOf(dateForNo(firstNo()));
     $("calNext").disabled = first.y > thisMonth.y ||
       (first.y === thisMonth.y && first.m >= thisMonth.m);
     $("calPrev").disabled = first.y < firstEver.y ||
       (first.y === firstEver.y && first.m <= firstEver.m);
 
     var left = 0;
-    for (i = today - 1; i >= 1; i--) if (!played[i]) left++;
+    for (i = today - 1; i >= firstNo(); i--) if (!played[i]) left++;
     $("archiveSub").textContent = left === 0
       ? "You have played every board so far."
       : left + (left === 1 ? " board" : " boards") + " left to play";
@@ -1563,7 +1568,7 @@ var BUILD = "v003i";
     ftShown = o;
     if (!window.XIFullTime || !XIFullTime.panel) return;
     XIFullTime.panel($("ftPanel"), {
-      game: "scrambled", name: "Scrambled XI", no: o.no, date: o.day ? XIFullTime.dayLabel(o.day) : "",
+      game: "scrambled", name: "Scrambled XI", no: XINo.shown(o.no), date: o.day ? XIFullTime.dayLabel(o.day) : "",
       score: o.score, max: SCORING.MAX_SCORE, boxes: o.boxes, stats: o.stats +
         (o.verified ? " · Verified by the server" : ""),
       /* The owner, 28 Sep 2026: "Left side: circle with points and inside x/114.
@@ -1572,7 +1577,7 @@ var BUILD = "v003i";
          help is who came off the bench. */
       help: o.bench ? [o.bench + " off the bench"] : [],
       share: function () {
-        return "Scrambled XI" + (o.no != null ? " · No. " + o.no : "") + " · " + o.score + "/" + SCORING.MAX_SCORE +
+        return "Scrambled XI" + (XINo.shown(o.no) ? " · No. " + XINo.shown(o.no) : "") + " · " + o.score + "/" + SCORING.MAX_SCORE +
           (o.boxes ? "\n" + XIFullTime.squares(o.boxes) : "");
       },
       url: function () { return location.href.split("#")[0]; },
@@ -1741,7 +1746,7 @@ var BUILD = "v003i";
        board, forever. It wins over ?no= because it is the address the visitor
        actually came to. */
     var asked = permalinkKey();
-    return { kind: "daily", no: Number(asked || params.get("no")) || null,
+    return { kind: "daily", no: Number(asked) || XINo.internal(params.get("no")),
              fromLink: !!asked, cy: cy };
   }
 
@@ -1825,6 +1830,7 @@ var BUILD = "v003i";
            computed here: the server decides what day it is. A board off the
            ring carries no `today`, so the count already established stands. */
         if (board.today) state.todayNo = board.today;
+        if (typeof board.first === "number") state.firstNo = board.first;
         /* And the day this board ran, which every other date is counted from.
            Only a board on the ring: a final is not a day. */
         if (board.today && typeof board.no === "number" &&
@@ -1835,7 +1841,7 @@ var BUILD = "v003i";
            (the same date the calendar gives it) and whether it is today's. */
         if (window.XIBar) {
           XIBar.mount($("xiBar"));
-          XIBar.set({ name: "Scrambled XI", no: board.no,
+          XIBar.set({ name: "Scrambled XI", no: XINo.shown(board.no),
                       day: new Date(dateForNo(board.no)).toISOString().slice(0, 10),
                       old: !!state.todayNo && board.no !== state.todayNo,
                       progress: "0/" + ((board.slots || []).length || 11), clock: "0'",
@@ -1905,8 +1911,8 @@ var BUILD = "v003i";
        in the board's address, so it is worth saying on the card somebody is
        about to press. */
     return board.no === board.today
-      ? "TODAY · #" + board.no
-      : "BOARD #" + board.no;
+      ? "TODAY · #" + XINo.shown(board.no)
+      : "BOARD #" + XINo.shown(board.no);
   }
 
   /* THE ADDRESS SAYS WHICH BOARD IS OPEN, so it can be copied and come back

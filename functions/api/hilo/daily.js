@@ -19,6 +19,7 @@ import {
   mayOpenArchive, archiveRefusal, daysBack, FREE_ARCHIVE_DAYS,
 } from "../../_lib/archive.js";
 import { clockFor } from "../../_lib/preview.js";
+import { firstBoardDay } from "../../_lib/games.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -42,6 +43,8 @@ export async function onRequestGet(context) {
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return bad("Not a day.");
   if (day > today) return bad("That day has not come.", 403);
+  /* Before the oldest board the game still offers (games.js): not a board. */
+  if (day < firstBoardDay("hilo")) return bad("No board.", 404);
 
   /* This game schedules by date, so the distance is a date subtraction rather
      than a board number — the same question, asked in this game's own terms.

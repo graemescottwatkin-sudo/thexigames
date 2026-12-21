@@ -37,8 +37,8 @@
 import { ANSWERS_AFTER_DAYS } from "../../../_lib/daily.js";
 import { hasDB, utcDayKey, boardById, firstRunDay } from "../../../_lib/wsdata.js";
 import { sitePage } from "../../../_lib/site-page.js";
-import { permalinkPath } from "../../../_lib/permalink.js";
-import { LAUNCHED } from "../../../_lib/games.js";
+import { permalinkPath, keyOfNo } from "../../../_lib/permalink.js";
+import { firstBoardDay } from "../../../_lib/games.js";
 import { dailyNoForDay } from "../../../_lib/daily.js";
 
 const SITE = "https://www.thexigames.com";
@@ -187,7 +187,7 @@ ${placementLine(board.bonus.placement)}</div>
         WHERE s.day >= ?
         GROUP BY s.puzzle_id
        HAVING first < date(?, '-' || ? || ' days')
-        ORDER BY first DESC`).bind(LAUNCHED.wordsearch, today, ANSWERS_AFTER_DAYS).all();
+        ORDER BY first DESC`).bind(firstBoardDay("wordsearch"), today, ANSWERS_AFTER_DAYS).all();
     /* The day is carried through as well as the theme, because a board's
        PLAYABLE address is its number and the number is that day's. */
     items = (q.results || []).map((r) => ({ id: r.id, theme: r.theme, first: r.first }));
@@ -198,9 +198,9 @@ ${placementLine(board.bonus.placement)}</div>
 <p class="sub">Every board more than ${ANSWERS_AFTER_DAYS} days old: the eleven, the secret
 bonus, and where each one hid. Newer boards stay sealed so the archive is worth playing.</p>
 <ol>${items.map((b) => {
-      const no = dailyNoForDay(b.first);
+      const no = keyOfNo(dailyNoForDay(b.first));
       return `<li><a href="/football/wordsearch/answers/${b.id}">${esc(b.theme)} \u2014 answers</a>` +
-        (no ? ` <a class="meta" href="${permalinkPath("wordsearch", String(no))}">Play this board</a>` : "") +
+        (no ? ` <a class="meta" href="${permalinkPath("wordsearch", no)}">Play this board</a>` : "") +
         "</li>";
     }).join("")}</ol>
 <a class="cta" href="/football/wordsearch/">Play today's board</a>
@@ -208,7 +208,7 @@ bonus, and where each one hid. Newer boards stay sealed so the archive is worth 
 <nav><a href="/football/crossword/answers/">Crossword XI answers</a></nav>`
     : `<h1>Wordsearch XI \u2014 answers</h1>
 <p class="sub">Answers appear here once a board is more than ${ANSWERS_AFTER_DAYS} days old.
-The game is new \u2014 the first will arrive shortly.</p>
+No board is that old yet \u2014 the first will arrive shortly.</p>
 <a class="cta" href="/football/wordsearch/">Play today's board</a>
 <a class="cta ghost" href="/football/wordsearch/archive/">Every board</a>
 <nav><a href="/football/crossword/answers/">Crossword XI answers</a></nav>`;

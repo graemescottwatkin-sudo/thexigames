@@ -1688,9 +1688,17 @@
      "today" gets /<game>/daily or the game's front page; the number is what
      the archive is for. */
   var PERMA = /\/daily(?:\/([^/?#]+))?\/?$/;
+  /* THE ADDRESS HOLDS THE SHOWN NUMBER, THE GAMES HOLD THE FAMILY'S, since
+     18 December 2026 (shared/xi-number.js has the ruling). These two are the
+     address bar for every game, so the translation is made here, once, and a
+     game goes on reading and writing the number it files results under.
+     read() answers null for an address that names no board since the restart;
+     show() writes nothing for a board from before it. */
   function permaRead() {
     var m = PERMA.exec(location.pathname || "");
-    return m && m[1] ? decodeURIComponent(m[1]) : null;
+    if (!m || !m[1]) return null;
+    var no = window.XINo.internal(decodeURIComponent(m[1]));
+    return no === null ? null : String(no);
   }
   function permaWrite(path) {
     try {
@@ -1750,7 +1758,9 @@
      literally. */
   function permaShow(game, key) {
     if (!game || !key) return;
-    permaWrite(pathOfGame(game) + "daily/" + encodeURIComponent(key));
+    var shown = window.XINo.shown(key);
+    if (shown === null) return;
+    permaWrite(pathOfGame(game) + "daily/" + encodeURIComponent(shown));
   }
   /* Off a numbered address and back to the game's own. Called when today's
      board is opened, and does nothing anywhere else — leaving /<game>/daily

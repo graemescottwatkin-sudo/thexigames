@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { onRequestGet as answersPage } from "../../functions/football/crossword/answers/[no].js";
 import { onRequestGet as answersIndex } from "../../functions/football/crossword/answers/index.js";
-import { dailyNumber, answersAvailable, ANSWERS_AFTER_DAYS } from "../../functions/_lib/daily.js";
+import { dailyNumber, answersAvailable, ANSWERS_AFTER_DAYS, FIRST_NO, shownNo } from "../../functions/_lib/daily.js";
 import { getDailyPuzzle } from "../../functions/_lib/db.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -22,10 +22,12 @@ const t = (n, ok, d) => { ok ? pass++ : fail++; console.log(`${ok ? "  ok  " : "
    for the released and refused cases, so the leak assertion is real. */
 const env = {};
 const today = dailyNumber();
-const released = 1;                          // oldest board
+const released = FIRST_NO;                   // oldest board on offer
 const sealed = today;                        // today's board
 const page = async (no) => {
-  const res = await answersPage({ params: { no: String(no) }, env });
+  /* The address carries the number a player sees; the bank is asked for the
+     family's (shared/xi-number.js). */
+  const res = await answersPage({ params: { no: String(shownNo(no)) }, env });
   return { res, body: await res.text() };
 };
 
@@ -51,7 +53,9 @@ t("a board past the window is", answersAvailable(1, ANSWERS_AFTER_DAYS + 2),
   for (const f of ["functions/football/crossword/answers/[no].js", "functions/football/crossword/answers/index.js"]) {
     const src = strip(fs.readFileSync(path.join(DIR, "..", "..", f), "utf8"));
     t(`${path.basename(f)} imports the shared rule`,
-      /answersAvailable/.test(src) && /ANSWERS_AFTER_DAYS/.test(src) &&
+      /* publishedNumbers() is the family's list, which asks answersAvailable
+         itself and starts at the oldest board on offer. */
+      /publishedNumbers\("crossword"\)/.test(src) && /ANSWERS_AFTER_DAYS/.test(src) &&
       !/=\s*7\b/.test(src),
       "no private copy of the seven");
   }
@@ -98,15 +102,18 @@ console.log("\nA released board is a real page");
   t("it is served, ten days on", res.status === 200, `HTTP ${res.status}`);
   t("it is cacheable — a published answer never changes",
     /max-age/.test(res.headers.get("Cache-Control") || ""));
-  t("it carries the answers", /class="ans"/.test(body) && /NORWICH/i.test(body),
-    "the sample board's own words are on the page");
+  /* The board's OWN words, read from the same store the page reads, rather
+     than one word of one sample written down here. */
+  const own = ((await getDailyPuzzle(env, released)).puzzle.entries || []).map((e) => e.row && e.row.answer).filter(Boolean);
+  t("it carries the answers", /class="ans"/.test(body) && own.length > 0 &&
+    own.every((w) => body.toUpperCase().includes(String(w).toUpperCase())), own.length + " answers looked for");
   t("each answer folds behind a reveal", /<details><summary>Show answer/.test(body),
     "the page is a hints page first — clue 7 can be revealed without spoiling clue 8");
   t("with a show-all for the searcher who came for the lot",
     /Show all answers/.test(body));
   t("while every clue stays visible — that is the searchable text",
     !/<details>[^<]*<p class="clue"/.test(body));
-  t("and a canonical of its own", body.includes(`/football/crossword/answers/${released}"`));
+  t("and a canonical of its own", body.includes(`/football/crossword/answers/${shownNo(released)}"`));
   t("and is indexable", !/noindex/.test(body));
   t("and links to today's board — the whole point",
     /href="\/football\/crossword\/"/.test(body));
@@ -121,7 +128,7 @@ console.log("\nThe index");
   const links = (body.match(/\/football\/crossword\/answers\/\d+/g) || [])
     .map((u) => parseInt(u.split("/").pop(), 10));
   t("it links only released boards",
-    links.every((n) => answersAvailable(n, today)),
+    links.every((n) => answersAvailable(n + FIRST_NO - 1, today)),
     links.length ? `${links.length} links, newest #${Math.max(...links)}` : "none yet — the empty state explains itself");
   if (!links.length) {
     t("the empty state points at today's board", /href="\/football\/crossword\/"/.test(body));

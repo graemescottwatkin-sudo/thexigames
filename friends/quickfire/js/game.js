@@ -31,7 +31,7 @@
  * link so a friend could replay the exact eleven, and that is now a board
  * number in the fragment, which is shorter and does not describe the board.
  */
-var BUILD = "v001e";
+var BUILD = "v001f";
 
 (function bootstrap() {
   'use strict';
@@ -64,7 +64,10 @@ var BUILD = "v001e";
      fragment still wins where both are given: it is how a challenge link and
      an old share say which board. */
   var permaNo = window.XIChrome && window.XIChrome.permalink ? window.XIChrome.permalink.read() : null;
-  var askedNo = (/[#&]b=(\d+)/.exec(hash) || [])[1] || (/^\d+$/.test(permaNo || "") ? permaNo : undefined);
+  /* The fragment holds the number a player sees, as an address does, and the
+     family's reader has already turned the path's back (shared/xi-number.js). */
+  var hashNo = XINo.internal((/[#&]b=(\d+)/.exec(hash) || [])[1]);
+  var askedNo = hashNo || (/^\d+$/.test(permaNo || "") ? permaNo : undefined);
   var staleLink = /[#&]x=/.test(hash);
 
   var url = "/api/quickfire_fr/daily" + (askedNo ? "?no=" + encodeURIComponent(askedNo) : "");
@@ -832,7 +835,7 @@ function start() {
     var help = s.subs ? [s.subs + ' of ' + CONFIG.SUBS_PER_DAILY + (s.subs === 1 ? ' skip' : ' skips')] : [];
     if (window.XIFullTime && XIFullTime.panel) {
       XIFullTime.panel(el.ftPanel, {
-        game: 'quickfire_fr', name: 'QuickFire XI: Friends', no: board.no,
+        game: 'quickfire_fr', name: 'QuickFire XI: Friends', no: XINo.shown(board.no),
         date: XIFullTime.dayLabel(board.day),
         score: s.score, max: s.maxScore, boxes: boxes, stats: stats, tally: true, help: help,
         /* THE PICK, AND THE ANSWER WHERE THERE WAS ONE TO LEARN: sent by the
@@ -845,7 +848,7 @@ function start() {
                    points: x.points || 0 };
         }),
         share: function () {
-          return 'QuickFire XI: Friends · No. ' + board.no + ' · ' + s.score + '/' + s.maxScore + '\n' +
+          return 'QuickFire XI: Friends · No. ' + XINo.shown(board.no) + ' · ' + s.score + '/' + s.maxScore + '\n' +
             XIFullTime.squares(boxes);
         },
         url: challengeLink,
@@ -1047,7 +1050,7 @@ function start() {
      board's own address. */
   function boardHref(no) {
     var base = location.pathname.replace(/\/daily(?:\/[^\/]*)?\/?$/, '/').replace(/\/?$/, '/');
-    return base + 'daily/' + encodeURIComponent(no);
+    return base + 'daily/' + encodeURIComponent(XINo.shown(no));
   }
 
   function openArchive() {
@@ -1072,7 +1075,7 @@ function start() {
              sitting with its own saved state, so it is a new page load, and a
              real address is what makes that happen with nothing to race. */
           a.href = boardHref(b.no);
-          a.innerHTML = '<strong>No. ' + b.no + '</strong><span>' +
+          a.innerHTML = '<strong>No. ' + XINo.shown(b.no) + '</strong><span>' +
             escapeHtml(formatDate(b.day)) + '</span>';
           el.archiveList.appendChild(a);
         });
@@ -1086,11 +1089,11 @@ function start() {
     /* THE FAMILY'S TOP BAR, named with this board. */
     if (window.XIBar) {
       XIBar.mount(document.getElementById('xiBar'));
-      XIBar.set({ name: 'QuickFire XI: Friends', no: board.no, day: board.day, old: !DATA.isToday,
+      XIBar.set({ name: 'QuickFire XI: Friends', no: XINo.shown(board.no), day: board.day, old: !DATA.isToday,
                   progress: null, clock: Math.round(CONFIG.QUESTION_DURATION_MS / 1000) + "s", score: 0, worth: null, subs: null });
     }
     el.startKicker.textContent = DATA.isToday ? "Today's Daily" : 'A board that has been';
-    el.startDate.textContent = 'No. ' + board.no + ' — ' + formatDate(board.day);
+    el.startDate.textContent = 'No. ' + XINo.shown(board.no) + ' — ' + formatDate(board.day);
   }
 
   el.kickOff.addEventListener('click', begin);
@@ -1099,7 +1102,7 @@ function start() {
   el.archiveBack.addEventListener('click', function () { show('screenStart'); });
 
   function challengeLink() {
-    return location.href.split('#')[0] + '#b=' + board.no;
+    return location.href.split('#')[0] + '#b=' + XINo.shown(board.no);
   }
 
 

@@ -12,6 +12,7 @@
  * unreleased, so the new suite can be run and read on its own. It should be
  * absorbed into board_test.mjs the day the mode goes public.
  */
+import { FIRST_NO, shownNo } from "../../functions/_lib/daily.js";
 import fs from "node:fs";
 import {
   gate, parseFormation, build,
@@ -206,6 +207,11 @@ console.log("\n=== The page, played in the consonant cypher ===");
   const { onRequestPost: guessPost } = await import("../../functions/api/scrambled/guess.js");
   const { onRequestPost: revealPost } = await import("../../functions/api/scrambled/reveal.js");
 
+  /* The ring's first board at a number the site still serves: boards from
+     before the restart of 18 December 2026 are not (shared/xi-number.js). */
+  let FAMILY_NO = FIRST_NO;
+  while ((FAMILY_NO - 1) % SC_BOARDS.length !== 0) FAMILY_NO++;
+  const PAGE_NO = shownNo(FAMILY_NO);
   const ORIGIN = "http://localhost";
   /* The mode is not public, so the route would refuse a guest. The suite is
      the owner for the length of this block: an env whose isAdmin says yes.
@@ -229,7 +235,7 @@ console.log("\n=== The page, played in the consonant cypher ===");
       { headers: { "Content-Type": "application/json" } }),
   };
   const dom = new JSDOM(fs.readFileSync("football/scrambled/index.html", "utf8"), {
-    url: ORIGIN + "/football/scrambled/?no=1&cy=1",
+    url: ORIGIN + "/football/scrambled/?no=" + PAGE_NO + "&cy=1",
     runScripts: "outside-only",
     pretendToBeVisual: true,
   });
@@ -245,7 +251,7 @@ console.log("\n=== The page, played in the consonant cypher ===");
     if (!r) return Promise.reject(new Error("no route for " + url.pathname));
     return Promise.resolve(r(asOwner(url.href, init)));
   };
-  for (const f of ["shared/xi-plays.js", "shared/xi-keys.js", "football/scrambled/js/config.js",
+  for (const f of ["shared/xi-number.js", "shared/xi-plays.js", "shared/xi-keys.js", "football/scrambled/js/config.js",
                    "football/scrambled/js/scoring.js", "football/scrambled/js/game.js"]) {
     window.eval(fs.readFileSync(f, "utf8"));
   }
@@ -260,7 +266,7 @@ console.log("\n=== The page, played in the consonant cypher ===");
      anagram one, so board #1 in this cypher is a different eleven — which is
      the whole point of the offset, and this is where a suite that assumed
      otherwise finds out. Asked for the way the server picks it. */
-  const served = boardForNumber(1, SC_BOARDS, "consonants");
+  const served = boardForNumber(FAMILY_NO, SC_BOARDS, "consonants");
   t("the consonant board loaded and the page did not throw",
     $("startTitle").textContent === served.title && thrown.length === 0,
     JSON.stringify($("startTitle").textContent) + " " + (thrown.join("; ") || ""));

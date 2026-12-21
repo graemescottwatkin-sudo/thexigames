@@ -14,13 +14,22 @@
  */
 import { onRequestGet } from "../../functions/api/scrambled/daily.js";
 import { SC_BOARDS } from "../../functions/_lib/sc-boards.js";
+import { FIRST_NO, dailyDayKey } from "../../functions/_lib/daily.js";
 
 let pass = 0, fail = 0;
 const t = (n, ok, d) => { ok ? pass++ : fail++; console.log(`${ok ? "  ok  " : "FAIL  "}${n}${d ? "  — " + d : ""}`); };
 
+/* THE OLDEST NUMBER ON OFFER THAT LANDS ON THE RING'S FIRST BOARD. This asked
+   for no=1; boards from before the restart of 18 December 2026 are not
+   served, so the number is walked to rather than written down. */
+let NO = FIRST_NO;
+while ((NO - 1) % SC_BOARDS.length !== 0) NO++;
+const REAL_NOW = Date.now;
+Date.now = () => Date.parse(dailyDayKey(NO) + "T12:00:00Z");
+
 const stub = (rows) => ({ DB: { prepare: () => ({ all: async () => ({ results: rows }) }) } });
 const ask = async (env) => (await onRequestGet({
-  request: new Request("https://x.test/api/scrambled/daily?no=1"), env,
+  request: new Request("https://x.test/api/scrambled/daily?no=" + NO), env,
 })).json();
 
 /* A board only the database has. */

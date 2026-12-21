@@ -21,7 +21,7 @@
  * number; the front page is today's. The page asks /api/lightning_fr/daily
  * which day that is before anything starts, and the server bounds it.
  */
-var BUILD = "v001i";
+var BUILD = "v001j";
 
 (function () {
   'use strict';
@@ -524,7 +524,7 @@ var BUILD = "v001i";
 
   function boardHref(no) {
     var base = location.pathname.replace(/\/daily(?:\/[^\/]*)?\/?$/, '/').replace(/\/?$/, '/');
-    return location.origin + base + 'daily/' + encodeURIComponent(no);
+    return location.origin + base + 'daily/' + encodeURIComponent(XINo.shown(no));
   }
 
   /* FULL TIME, THE FAMILY'S WAY (shared/xi-fulltime.js). The ring is the run's
@@ -542,7 +542,7 @@ var BUILD = "v001i";
     var shown = isFirst ? r : kept;
     if (window.XIFullTime && XIFullTime.panel) {
       XIFullTime.panel(el.ftPanel, {
-        game: 'lightning_fr', name: NAME, no: daily ? r.no : null,
+        game: 'lightning_fr', name: NAME, no: daily ? XINo.shown(r.no) : null,
         kicker: "Time's up",
         date: daily ? (isFirst ? XIFullTime.dayLabel(r.day) : 'Played again') : 'Practice',
         score: r.score, max: answered, boxes: boxes, tally: true,
@@ -555,7 +555,7 @@ var BUILD = "v001i";
         }),
         share: function () {
           var sm = (shown && shown.marks) || marks;
-          return NAME + (daily ? ' · #' + r.no : ' · practice') + '\n' +
+          return NAME + (daily ? ' · #' + XINo.shown(r.no) : ' · practice') + '\n' +
             '⚡ ' + (shown ? shown.score : r.score) + ' in ' + Math.round(CONFIG.RUN_MS / 1000) + ' seconds\n' +
             XIFullTime.squares(sm.map(function (m) { return { s: m ? 'g' : 'r' }; }));
         },
@@ -708,8 +708,8 @@ var BUILD = "v001i";
     if (!board) return;
     var done = resultFor(board.day);
     el.startKicker.textContent = board.isToday
-      ? 'Today’s run · #' + board.no
-      : 'Run #' + board.no + ' · ' + dayLabel(board.day);
+      ? 'Today’s run · #' + XINo.shown(board.no)
+      : 'Run #' + XINo.shown(board.no) + ' · ' + dayLabel(board.day);
     if (done) {
       el.todayDone.hidden = false;
       el.todayDone.textContent = (board.isToday ? 'Today: ' : 'Your run: ') + done.score + ' correct';
@@ -717,7 +717,7 @@ var BUILD = "v001i";
       el.startNote.textContent = 'Your first run of the day is the one that counts.';
     } else {
       el.todayDone.hidden = true;
-      el.playDaily.textContent = board.isToday ? 'Play today’s run' : 'Play run #' + board.no;
+      el.playDaily.textContent = board.isToday ? 'Play today’s run' : 'Play run #' + XINo.shown(board.no);
     }
     setStartButtons(busy);
   }

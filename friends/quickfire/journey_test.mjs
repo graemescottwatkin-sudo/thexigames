@@ -102,6 +102,7 @@ w.fetch = async (url, init) => {
   return { ok: res.ok, status: res.status, json: async () => json };
 };
 w.XIPlays = { start() {}, end() {}, active: () => true };
+w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
 w.eval(fulltime);
 w.eval(config);
 /* The pause between questions, shortened for the suite; nothing else moved. */

@@ -531,6 +531,19 @@ Where facts live — extend these, never copy them:
   1..today and a scheduled game's gaps have one answer. It promises nothing
   without a database (a list that 404s is worse than an empty page) where
   `ranOn` serves anyway (refusing a player who followed a link is worse).
+- **A DAILY HAS TWO NUMBERS, since 18 Dec 2026**, and which one a value is, is
+  the first question to ask of any `no`. The owner that day: "I'd like to start
+  the game counter from scratch / Today Friday is start day / I want to start
+  at #1", and "People keep streaks and usage but lose old boards". The FAMILY
+  number counts from 18 Sep and never moves: results, saves, tokens, tables,
+  the choice of board and every API's `?no=` use it. The SHOWN number is what a
+  person sees and what an address carries (`/daily/N`, `/answers/N`): family
+  92 is No. 1. `shared/xi-number.js` holds `FIRST` and is the only place the
+  two meet (`XINo.shown`, `XINo.internal`; `shownNo`, `internalNo` in
+  `daily.js` import it). Renumbering the stored one instead would have cost
+  every player their history. `firstBoard(game)` in `games.js` is the oldest
+  board on offer, the later of the launch and No. 1; `LAUNCHED` still says when
+  a game launched and did not move. `tools/number_test.mjs` guards it.
 - CSRF: `csrfOk`/`CSRF_HEADER` in `functions/_lib/auth.js` (`X-XI-Games`;
   legacy `X-Crossword-XI` accepted).
 - Palette: `shared/xi-tokens.css`. Chrome (bar/drawer/footer + squad list):

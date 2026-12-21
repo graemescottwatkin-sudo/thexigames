@@ -25,6 +25,7 @@
  * MIN_ASSERTIONS is the second net under the completion marker: the marker
  * catches a crash, the floor catches a block that goes quiet without crashing.
  */
+import { shownNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 import { gamePath } from "../../functions/_lib/permalink.js";
 
@@ -127,7 +128,7 @@ const fin = await post(API + "finish", {});
 t("finishing a round nobody named is refused", fin.status === 400, String(fin.status));
 
 /* ---- its addresses ---- */
-const perma = daily.json && Number.isInteger(daily.json.no) ? await get(PATH + "daily/" + daily.json.no) : { status: 0 };
+const perma = daily.json && Number.isInteger(daily.json.no) ? await get(PATH + "daily/" + shownNo(daily.json.no)) : { status: 0 };
 t("today's board has its own address", perma.status === 200, String(perma.status));
 const archivePage = await get(PATH + "archive/");
 t("and the archive page answers", archivePage.status === 200, String(archivePage.status));

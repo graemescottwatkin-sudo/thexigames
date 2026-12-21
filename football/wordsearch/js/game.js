@@ -15,7 +15,7 @@
      the family more time than any layout question: the footer line, the
      console, and the named window variable. If this is not the build just
      deployed, the deploy has not landed — do not start debugging the game. */
-  var BUILD = "v003f";
+  var BUILD = "v003g";
   window.WORDSEARCHXI_BUILD = BUILD;
   try { console.log("Wordsearch XI build " + BUILD); } catch (e) {}
 
@@ -1078,7 +1078,7 @@
     if (o.secret) answers.push({ s: "x", m: null, text: "Secret bonus: " + o.secret, points: "" });
     XIFullTime.panel($("ftPanel"), {
       game: "wordsearch", name: "Wordsearch XI",
-      no: openNo,
+      no: XINo.shown(openNo),
       date: mode === "daily" && serverDay ? XIFullTime.dayLabel(serverDay) : (puzzle.theme || ""),
       score: o.score, max: 114, boxes: o.boxes, stats: stats, help: help,
       answers: o.stored ? null : answers,
@@ -1142,7 +1142,7 @@
     mode = "daily";
     enterBoard(p, "Team of the day");
     openNo = typeof serverNo === "number" ? serverNo : null;
-    if (window.XIBar) XIBar.set({ no: serverNo, day: serverDay, old: false });
+    if (window.XIBar) XIBar.set({ no: XINo.shown(serverNo), day: serverDay, old: false });
     /* The account may hold a NEWER journey, pushed by another device. Async:
        the board opens from the local record immediately and upgrades if the
        account knows better — first paint never waits on a network call. The
@@ -1299,7 +1299,7 @@
       mode = "free";
       enterBoard(r.puzzle, "Free play");
       openNo = board.no != null ? board.no : null;
-      if (window.XIBar && board.no != null) XIBar.set({ no: board.no, day: board.day || null, old: true });
+      if (window.XIBar && board.no != null) XIBar.set({ no: XINo.shown(board.no), day: board.day || null, old: true });
       $("kickKicker").textContent = kicker || "BOARD";
       $("kickTitle").textContent = r.puzzle.theme;
       $("kickNote").textContent = note ||
@@ -1766,7 +1766,7 @@
          out here: what day it is, and therefore what number today wears, is
          the server's to decide. */
       var kick = document.getElementById("homeDailyKicker");
-      if (kick && serverNo) kick.textContent = "TODAY · #" + serverNo;
+      if (kick && serverNo) kick.textContent = "TODAY · #" + XINo.shown(serverNo);
       if (typeof r.freeArchiveDays === "number") freeArchiveDays = r.freeArchiveDays;
       tryPermalink();
       /* The hero says whether there is one, where the mode tile used to. */

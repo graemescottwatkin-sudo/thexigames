@@ -16,7 +16,7 @@
  *   placeholder until launch, when the schedule is re-dated to start then.
  */
 import { utcDay } from "./daily.js";
-import { LAUNCHED } from "./games.js";
+import { LAUNCHED, firstBoardDay } from "./games.js";
 
 export const GAME_ID = "wordsearch_fr";
 
@@ -102,7 +102,7 @@ export async function catalog(env, now) {
 export async function archive(env, now) {
   if (!hasDB(env)) return [];
   const today = utcDayKey(now);
-  const from = await firstDay(env);
+  const from = firstBoardDay(GAME_ID) || await firstDay(env);
   const rows = await env.DB.prepare(
     `SELECT s.day AS day, p.id AS id, p.theme AS theme, p.category AS category
        FROM fr_ws_schedule s JOIN fr_ws_puzzles p ON p.id = s.puzzle_id

@@ -12,7 +12,7 @@
  *   node wordsearch/answers_test.mjs        (from the repo root)
  */
 import { onRequestGet, sealedNow } from "../../functions/football/wordsearch/answers/[[path]].js";
-import { LAUNCHED } from "../../functions/_lib/games.js";
+import { firstBoardDay } from "../../functions/_lib/games.js";
 import { ANSWERS_AFTER_DAYS } from "../../functions/_lib/daily.js";
 import fs from "node:fs";
 
@@ -40,7 +40,7 @@ function t(name, ok, note) {
    so widening or closing it still moves both sides together. Restored at the
    end so nothing downstream inherits a fake clock. */
 const REAL_NOW = Date.now;
-const PINNED = Date.parse(LAUNCHED.wordsearch + "T12:00:00Z")
+const PINNED = Date.parse(firstBoardDay("wordsearch") + "T12:00:00Z")
   + (ANSWERS_AFTER_DAYS + 3) * 86400000;
 Date.now = () => PINNED;
 const TODAY = new Date(PINNED).toISOString().slice(0, 10);
@@ -206,7 +206,7 @@ t("and links the crossword's answers, because the two archives cross-reference",
    arithmetic that seals yesterday's. */
 console.log("\nA day before the game launched is not a day it ran");
 {
-  const before = new Date(Date.parse(LAUNCHED.wordsearch + "T00:00:00Z") - 40 * 86400000)
+  const before = new Date(Date.parse(firstBoardDay("wordsearch") + "T00:00:00Z") - 40 * 86400000)
     .toISOString().slice(0, 10);
   const ahead = new Date(Date.now() + 120 * 86400000).toISOString().slice(0, 10);
   const env = stubEnv({

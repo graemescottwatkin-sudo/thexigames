@@ -14,7 +14,7 @@ import { utcDay } from "./daily.js";
 /* WHEN THIS GAME LAUNCHED. One fact, in games.js with the family list —
    the schedule cannot answer it, because the schedule starts eight months
    before the game did. */
-import { LAUNCHED } from "./games.js";
+import { LAUNCHED, firstBoardDay } from "./games.js";
 
 export function hasDB(env) { return !!(env && env.DB); }
 
@@ -77,7 +77,10 @@ export async function firstScheduledDay(env, id) {
  * A day before the game launched is not a day it ran. The launch is games.js's
  * fact — the schedule cannot answer it, because the schedule starts first. */
 export async function firstRunDay(env, id) {
-  const from = LAUNCHED.wordsearch;
+  /* Since the restart of 18 December 2026, the first day it ran SINCE THEN: a
+     board from before it is no longer a past board, so its answers page waits
+     for it to come round again -- which also keeps its next run a secret. */
+  const from = firstBoardDay("wordsearch");
   if (!from) return null;
   if (!hasDB(env)) {
     const d = sampleFirstDay(id);
@@ -237,7 +240,7 @@ export async function archive(env, now) {
      board from the day before the game served anything. That needed a
      per-game launch date, which now exists — LAUNCHED in games.js — so the
      bound is the day the game launched rather than the day the family did. */
-  const firstDay = LAUNCHED.wordsearch;
+  const firstDay = firstBoardDay("wordsearch");
   const rows = await env.DB.prepare(
     `SELECT s.day AS day, p.id AS id, p.theme AS theme, p.category AS category
        FROM ws_schedule s JOIN ws_puzzles p ON p.id = s.puzzle_id

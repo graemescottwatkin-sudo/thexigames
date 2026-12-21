@@ -25,6 +25,7 @@ function t(name, ok, note) {
 
 const chromeJs = fs.readFileSync("shared/xi-chrome.js", "utf8");
 const themeJs = fs.readFileSync("shared/xi-theme.js", "utf8");
+const numberJs = fs.readFileSync("shared/xi-number.js", "utf8");
 const chromeCss = fs.readFileSync("shared/xi-chrome.css", "utf8");
 const tokens = fs.readFileSync("shared/xi-tokens.css", "utf8");
 
@@ -36,6 +37,7 @@ function render(path, url, userAgent, chromeSrc = chromeJs) {
   /* WHICH APP, when a check is about one: the user agent the app sends. */
   if (userAgent) Object.defineProperty(dom.window.navigator, "userAgent", { value: userAgent, configurable: true });
   dom.window.eval(themeJs);
+  dom.window.eval(numberJs);
   dom.window.eval(chromeSrc);
   dom.window.XIChrome.init();
   const doc = dom.window.document;
@@ -586,7 +588,9 @@ console.log("\nAn unlisted game's address is its own page's, not its id");
 {
   const doc = render("friends/crossword/index.html", "https://www.thexigames.com/friends/crossword/daily/3");
   const win = doc.defaultView;
-  win.XIChrome.permalink.show("crossword_fr", "5");
+  /* The page hands over the family's number; the address carries the one a
+     player sees (shared/xi-number.js). */
+  win.XIChrome.permalink.show("crossword_fr", String(win.XINo.internal(5)));
   t("a Friends board's number is written under /friends/crossword/",
     win.location.pathname === "/friends/crossword/daily/5", win.location.pathname);
   win.XIChrome.permalink.aged("crossword_fr", 2);

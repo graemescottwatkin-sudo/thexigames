@@ -443,10 +443,11 @@ console.log("\n=== A day before the game began is not a past board ===");
      THE STUB RE-APPLIES THE SQL rather than rubber-stamping it. It reads
      whether the statement carries a lower bound and filters accordingly, so a
      dropped bound changes what comes back instead of being agreed with. */
-  const { LAUNCHED } = await import("../../functions/_lib/games.js");
+  const { firstBoardDay } = await import("../../functions/_lib/games.js");
   const { archive, playableDay, lastPlayableDay } =
     await import("../../functions/_lib/wa-board.js");
-  const launch = LAUNCHED.whoami;
+  /* The oldest day on offer: the launch, or the restart of 18 December 2026. */
+  const launch = firstBoardDay("whoami");
   const back = (d, n) =>
     new Date(Date.parse(d + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
   const ROWS = [launch, back(launch, 1), back(launch, 2), back(launch, 3)];

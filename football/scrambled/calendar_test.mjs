@@ -21,7 +21,7 @@
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { onRequestGet as dailyGet } from "../../functions/api/scrambled/daily.js";
-import { dailyDayKey } from "../../functions/_lib/daily.js";
+import { dailyDayKey, FIRST_NO, internalNo } from "../../functions/_lib/daily.js";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {
@@ -36,7 +36,10 @@ const HOUR = 3600000, DAY = 24 * HOUR;
 /* THE SERVER'S DAY IS DERIVED FROM DAY ONE, not written down: noon on board
    #9's day, so boards 1..9 all fall in one month and the calendar shows them
    all on the first page. */
-const DAY_ONE = Date.parse(dailyDayKey(1) + "T00:00:00Z");
+/* Day one is the day of No. 1, 18 December 2026 (shared/xi-number.js): #N here
+   is the number a player sees, and dayOf(N) the server's day for it. */
+const dayOf = (n) => dailyDayKey(internalNo(n));
+const DAY_ONE = Date.parse(dailyDayKey(FIRST_NO) + "T00:00:00Z");
 const TODAY_NO = 9;
 const NOON = DAY_ONE + (TODAY_NO - 1) * DAY + 12 * HOUR;
 
@@ -84,7 +87,7 @@ async function visit(game, { device, server = NOON, later = 0, no = 1 }) {
   window.Response = Response;
   const bar = [];
   window.XIBar = { mount() {}, set(p) { if (p && "day" in p) bar.push(p.day); } };
-  for (const f of ["shared/xi-plays.js", "shared/xi-keys.js", ...ownScripts(game)]) {
+  for (const f of ["shared/xi-number.js", "shared/xi-plays.js", "shared/xi-keys.js", ...ownScripts(game)]) {
     window.eval(fs.readFileSync(f, "utf8"));
   }
   await settle();
@@ -110,16 +113,16 @@ async function visit(game, { device, server = NOON, later = 0, no = 1 }) {
    anything, and a page that drew no calendar would agree with everything. */
 function judge(label, { cells, bar }, barNo) {
   const want = {};
-  for (let n = 1; n <= TODAY_NO; n++) want[dailyDayKey(n)] = n;
+  for (let n = 1; n <= TODAY_NO; n++) want[dayOf(n)] = internalNo(n);
   const wrong = [];
   for (const [k, n] of Object.entries(want)) if (cells[k] !== n) wrong.push(`${k} should be #${n}, is ${cells[k] ? "#" + cells[k] : "empty"}`);
   for (const [k, n] of Object.entries(cells)) if (want[k] !== n) wrong.push(`#${n} drawn on ${k}`);
   t(`${label}: the calendar puts boards 1..${TODAY_NO} each on its own day, and nothing else`,
     Object.keys(cells).length > 0 && !wrong.length,
-    wrong.slice(0, 3).join("; ") || `${Object.keys(cells).length} boards, ${dailyDayKey(1)} to ${dailyDayKey(TODAY_NO)}`);
+    wrong.slice(0, 3).join("; ") || `${Object.keys(cells).length} boards, ${dayOf(1)} to ${dayOf(TODAY_NO)}`);
   const last = bar[bar.length - 1];
-  t(`${label}: the top bar names board #${barNo}'s own day`, last === dailyDayKey(barNo),
-    `bar ${last}, server ${dailyDayKey(barNo)}`);
+  t(`${label}: the top bar names board #${barNo}'s own day`, last === dayOf(barNo),
+    `bar ${last}, server ${dayOf(barNo)}`);
 }
 
 for (const game of ["scrambled", "vowels"]) {

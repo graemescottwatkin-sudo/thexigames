@@ -11,7 +11,7 @@
  * back with the verdict on the last, so a run costs one round trip an answer.
  */
 import { utcDay, dailyNumber, dailyDayKey, dailyNoForDay } from "./daily.js";
-import { launchNumber } from "./games.js";
+import { firstBoard } from "./games.js";
 import {
   RUN_MS, WRONG_PENALTY_MS, LATE_GRACE_MS, POINTS, RECENT_KEEP,
   deal, shape, msLeft, judge,
@@ -24,13 +24,13 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()
 export const today = utcDay;
 
 /* WHICH BOARD A NUMBER IS. The family's daily number (functions/_lib/daily.js),
-   bounded by this game's launch and by today: a number before the launch was
-   never a Lightning daily, and one after today has not happened. Past boards
+   bounded by this game's oldest board (games.js firstBoard) and by today: a
+   number before that is not offered, and one after today has not happened. Past boards
    are real sittings -- dealt from their own date, the same run everybody got
    that day -- which is what the family promises a board's address. */
 export function boardFor(no, now = Date.now()) {
   const todayNo = dailyNumber(now);
-  const first = launchNumber("lightning_fr") || todayNo;
+  const first = firstBoard("lightning_fr") || todayNo;
   const n = no === undefined || no === null || no === "" ? todayNo : Number(no);
   if (!Number.isInteger(n) || n < first || n > todayNo) return null;
   return { no: n, day: dailyDayKey(n), isToday: n === todayNo };

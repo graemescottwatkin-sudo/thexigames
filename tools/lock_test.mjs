@@ -66,17 +66,20 @@ try { ({ chromium } = await import("playwright")); } catch (e) { chromium = null
 if (!chromium) { t("playwright is available", false, "npm install -D playwright"); done(); }
 
 /* ---- which games, and where each one's lock is proved -------------------- */
-/* The Friends ring starts on its launch day, so its sample boards are that
-   day and the three after it -- football's are 1 to 4 -- AND ONLY THOSE THAT
-   ARE OUT: the future is shut, so on launch day there is one, and four from
-   the fourth day on. Derived from the server's own day, never assumed. */
+/* The ring games' sample boards are the oldest board on offer and the three
+   after it. For every game that is No. 1, 18 December 2026 (family number
+   FIRST_NO; shared/xi-number.js), and anything older is refused. Both rings
+   turn over four samples, so four days running is all four of them -- AND ONLY
+   THOSE THAT ARE OUT: the future is shut. Derived, never assumed. */
+const { FIRST_NO, shownNo, dailyDayKey } = await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "daily.js")).href);
 const FRSC_FIRST = (await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "games.js")).href))
-  .launchNumber("scrambled_fr");
+  .firstBoard("scrambled_fr");
 const FRSC_TODAY = (await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "daily.js")).href)).dailyNumber();
 const FRSC_BOARDS = [0, 1, 2, 3].map((i) => FRSC_FIRST + i).filter((n) => n <= FRSC_TODAY);
+const SC_BOARDS = [0, 1, 2, 3].map((i) => FIRST_NO + i).filter((n) => n <= FRSC_TODAY);
 const LOCKED = {
-  scrambled: { kind: "pitch", path: "/football/scrambled/", api: "/api/scrambled/daily", boards: [1, 2, 3, 4] },
-  vowels: { kind: "pitch", path: "/football/vowels/", api: "/api/scrambled/daily", boards: [1, 2, 3, 4] },
+  scrambled: { kind: "pitch", path: "/football/scrambled/", api: "/api/scrambled/daily", boards: SC_BOARDS },
+  vowels: { kind: "pitch", path: "/football/vowels/", api: "/api/scrambled/daily", boards: SC_BOARDS },
   /* Scrambled and Vowels, Friends: the same screen with a list of five where
      the pitch was, so the same checks with the board's own count. */
   scrambled_fr: { kind: "pitch", path: "/friends/scrambled/", api: "/api/scrambled_fr/daily", boards: FRSC_BOARDS, tiles: 5 },
@@ -1559,14 +1562,21 @@ const duelSay = (m) => `locked ${m.locked}, scroll ${m.scrollY}/${m.scrollX}${m.
    characters, a context line of 77, a category of 53 and a subtitle of 101.
    The served board is padded to those, in the response the page reads. */
 const longest = (t, n, fill) => { let v = String(t || ""); while (v.length < n) v += fill; return v.slice(0, n); };
+/* THE SAMPLE IS DATED FROM THE FAMILY'S FIRST DAY, before the oldest board on
+   offer, so its two boards are put on the first two days that are. The route
+   reads this same object: it runs in this process. */
+{
+  const { HL_SAMPLE_SCHEDULE: S } = await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "hl-sample.js")).href);
+  Object.keys(S).sort().forEach((d, i) => { const id = S[d]; delete S[d]; S[dailyDayKey(FIRST_NO + i)] = id; });
+}
 async function openDuel(game, [name, viewport, touch]) {
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const page = await context.newPage();
   await page.route("**/api/hilo/daily*", async (route) => {
-    /* The samples hold boards 1 and 2 and nothing for today, so board 1 is
-       served AS today's: the page plays it as the daily it opened for. */
+    /* The samples hold two boards and usually nothing for today, so the
+       first is served AS today's: the page plays it as the daily it opened for. */
     const u = new URL(route.request().url());
-    u.search = "?no=1";
+    u.search = "?no=" + FIRST_NO;
     const res = await fetchHere(route, u.href);
     const body = res.json;
     if (body && body.board) { body.day = body.today; body.no = body.todayNo; }
@@ -2493,7 +2503,9 @@ for (const [id, game] of Object.entries(LOCKED).filter(([k, g]) => g.kind === "w
    Word Search by the archive list it resolves the number from) and, where the
    fixture server has that board, which element names it. The day asked for is
    YESTERDAY, derived: a board every fixture has, and never today's. */
-const PERMA_N = dailyNumber() - 1;
+/* TWO NUMBERS FOR ONE BOARD (shared/xi-number.js): the server is asked with
+   the family's, PERMA_N; the address and every label carry the shown one. */
+const PERMA_N = dailyNumber() - 1, PERMA_SHOWN = shownNo(PERMA_N);
 /* Each game's first board, for the one row that can be younger than PERMA_N. */
 const { launchNumber } = await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "games.js")).href);
 const LAUNCHED_NO = { lightning_fr: launchNumber("lightning_fr"), scrambled_fr: launchNumber("scrambled_fr") };
@@ -2528,7 +2540,7 @@ const PERMA = {
   "friends/quickfire":  { asks: `/api/quickfire_fr/daily?no=${PERMA_N}` },
 };
 if (!ONLY || ONLY === "perma") {
-  console.log(`\na board's own address, every game (board ${PERMA_N})`);
+  console.log(`\na board's own address, every game (board ${PERMA_SHOWN}, family ${PERMA_N})`);
   const routes = [];
   for (const theme of fs.readdirSync(path.join(ROOT, "functions"))) {
     const dir = path.join(ROOT, "functions", theme);
@@ -2546,7 +2558,7 @@ if (!ONLY || ONLY === "perma") {
     const page = await context.newPage();
     const asked = [];
     page.on("request", (q) => { const u = new URL(q.url()); if (u.pathname.startsWith("/api/")) asked.push(u.pathname + u.search); });
-    await page.goto(ORIGIN + `/${r}/daily/${PERMA_N}`, { waitUntil: "load" });
+    await page.goto(ORIGIN + `/${r}/daily/${PERMA_SHOWN}`, { waitUntil: "load" });
     /* Until the page has asked for its board (a game that asks only when
        started is asked below) and named it: the label is written once, from
        the board, with the title in the same breath. */
@@ -2555,7 +2567,7 @@ if (!ONLY || ONLY === "perma") {
       await until(page, ([sel, n]) => {
         const e = document.querySelector(sel);
         return !!e && new RegExp("#\\s?" + n + "\\b").test(e.textContent);
-      }, [row.label, PERMA_N]);
+      }, [row.label, PERMA_SHOWN]);
     }
     const said = row.label ? await page.$eval(row.label, (e) => e.textContent.replace(/\s+/g, " ").trim()).catch(() => "(no such element)") : null;
     const titled = row.title ? await page.$eval(row.title, (e) => e.textContent.replace(/\s+/g, " ").trim()).catch(() => "(no such element)") : null;
@@ -2563,7 +2575,7 @@ if (!ONLY || ONLY === "perma") {
       await page.click(row.start);
       await untilHere(() => asked.includes(row.asks));
     }
-    t(`${r}: /daily/${PERMA_N} asks the server for that board`, asked.includes(row.asks),
+    t(`${r}: /daily/${PERMA_SHOWN} asks the server for that board`, asked.includes(row.asks),
       asked.includes(row.asks) ? row.asks : "asked " + JSON.stringify(asked.filter((a) => !/season|auth|played/.test(a)).slice(0, 6)));
     /* ASKING IS NOT LOADING, and the address is part of the board. The
        Friends crossword asked for its board, threw while drawing it ("Could
@@ -2578,8 +2590,8 @@ if (!ONLY || ONLY === "perma") {
     t(`${r}: and the address stays the game's own`, after.path.indexOf(`/${r}/`) === 0, after.path);
     t(`${r}: and nothing on screen says the board could not load`, !after.failed, after.failed);
     if (row.label) {
-      t(`${r}: and the page names board ${PERMA_N}, not today's`,
-        new RegExp(`#\\s?${PERMA_N}\\b`).test(said) && !/today/i.test(said), said);
+      t(`${r}: and the page names board ${PERMA_SHOWN}, not today's`,
+        new RegExp(`#\\s?${PERMA_SHOWN}\\b`).test(said) && !/today/i.test(said), said);
     }
     /* The line under the kicker too: Who Am I's said "Today's eleven" over
        board 4 after its kicker was fixed (found in the app, 25 Sep 2026). */

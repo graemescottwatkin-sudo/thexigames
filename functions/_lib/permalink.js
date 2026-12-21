@@ -44,11 +44,20 @@
  * paid to keep an unbounded URL space off the index. The numbered games ask
  * nothing, because for them there was never a question.
  */
-import { dailyNumber, dailyDayKey, dailyNoForDay } from "./daily.js";
+import { dailyNumber, dailyDayKey, dailyNoForDay, shownNo, internalNo } from "./daily.js";
 /* WHEN EACH GAME LAUNCHED lives in games.js, with the family list. A URL file
    should not be the place that knows it, and boardKeys is the one thing here
    that has to ask. */
-import { launchNumber, GAMES, isListed } from "./games.js";
+import { firstBoard, GAMES, isListed } from "./games.js";
+
+/* A KEY IS THE NUMBER A PLAYER SEES, since 18 December 2026, and that is not
+   the family's number any more: the owner restarted the count, so /daily/1 is
+   18 December. Everything in this file that is called a KEY is what goes in an
+   address; everything called a NUMBER is the family's, which is what the rest
+   of the server and every table speaks. These two are the only crossing, and
+   both answer null for something that is not a board since the restart. */
+export const keyOfNo = (no) => { const n = shownNo(no); return n === null ? null : String(n); };
+export const noOfKey = (key) => internalNo(key);
 
 /* THE GAMES. Every one of them is addressed by a BOARD NUMBER counted from the
    family's day one, 26 August 2026 — /football/<game>/daily/12 is 6 September
@@ -146,7 +155,7 @@ export const PERMA_GAMES = {
 export function keyLabel(game, key) {
   const g = PERMA_GAMES[game];
   if (!g) return String(key);
-  return dayLabel(dailyDayKey(key));
+  return dayLabel(dailyDayKey(noOfKey(key)));
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
@@ -164,7 +173,7 @@ function dayLabel(key) {
 /* Today's key for a game, from the SERVER's clock. One rule for all five now:
    the family's board number. */
 export function todayKeyFor(game, now = Date.now()) {
-  return PERMA_GAMES[game] ? String(dailyNumber(now)) : null;
+  return PERMA_GAMES[game] ? keyOfNo(dailyNumber(now)) : null;
 }
 
 /* Is this a key this game could ever have had, and is it not in the future?
@@ -179,7 +188,7 @@ export function validKey(game, raw, now = Date.now()) {
      "07" and "7" both serving board seven. */
   if (!/^0*[1-9][0-9]{0,5}$/.test(s)) return null;
   const n = Number(s);
-  return n <= dailyNumber(now) ? String(n) : null;
+  return noOfKey(n) <= dailyNumber(now) ? String(n) : null;
 }
 
 /* A DATE IS NOT A KEY ANY MORE, AND IT USED TO BE. The word search and HiLo
@@ -188,12 +197,15 @@ export function validKey(game, raw, now = Date.now()) {
    moved under /football/. Returns the number that date is now called, or null
    if it is not a day this family has had.
 
+   A day from before the restart of 18 December 2026 has no address any more,
+   so it answers null like a day the family never had.
+
    Only ever a redirect, never a second way in: two addresses for one board is
    what this file exists to prevent, so the date form resolves and then moves
    on rather than serving anything itself. */
 export function keyForOldDate(raw, now = Date.now()) {
   const n = dailyNoForDay(String(raw || "").trim());
-  return n !== null && n <= dailyNumber(now) ? String(n) : null;
+  return n !== null && n <= dailyNumber(now) ? keyOfNo(n) : null;
 }
 
 /* ---- AND DID THE GAME ACTUALLY RUN THAT DAY? ----
@@ -274,7 +286,7 @@ export async function ranOn(env, game, key) {
   if (!g) return false;
   if (g.schedule === "ring") return true;
   if (!env || !env.DB) return true;
-  const day = dailyDayKey(key);
+  const day = dailyDayKey(noOfKey(key));
   if (!day) return false;
   const table = SCHEDULE_TABLE[game];
   if (!table) return true;
@@ -324,19 +336,21 @@ export async function ranOn(env, game, key) {
 export async function boardKeys(env, game, now = Date.now()) {
   const g = PERMA_GAMES[game];
   if (!g) return [];
-  const today = Number(todayKeyFor(game, now));
-  if (!Number.isFinite(today) || today < 1) return [];
+  /* Counted in the family's number throughout, and turned into keys on the way
+     out: the schedule is asked in days, and a day is the family's number's. */
+  const today = dailyNumber(now);
   /* NOT FROM ONE. From the day the game LAUNCHED, which is games.js's fact.
      A ring generates a board for any number, so this listed 1..today for all
      three ring games — and Vowels launched on 4 September, board ten, so ten
      of the twelve it offered were days the game did not exist. The route will
      still serve them, and that is a different question: this is what the site
      ADVERTISES. A game with no launch day is a game that has not launched,
-     and it advertises nothing. */
-  const from = launchNumber(game);
+     and it advertises nothing.
+     AND NOT FROM BEFORE THE RESTART: firstBoard is the later of the two. */
+  const from = firstBoard(game);
   if (!from || from > today) return [];
   if (g.schedule === "ring") {
-    return Array.from({ length: today - from + 1 }, (_, i) => String(from + i));
+    return Array.from({ length: today - from + 1 }, (_, i) => keyOfNo(from + i));
   }
   const table = SCHEDULE_TABLE[game];
   if (!table || !env || !env.DB) return [];
@@ -357,7 +371,7 @@ export async function boardKeys(env, game, now = Date.now()) {
   }
   const ran = new Set(days);
   const out = [];
-  for (let i = from; i <= today; i++) if (ran.has(dailyDayKey(i))) out.push(String(i));
+  for (let i = from; i <= today; i++) if (ran.has(dailyDayKey(i))) out.push(keyOfNo(i));
   return out;
 }
 

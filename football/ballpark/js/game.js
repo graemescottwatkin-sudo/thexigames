@@ -5,7 +5,7 @@
      it is yesterday's code. aligned_test asserts the two agree, and until
      this game launched it had no BUILD at all — three of its assets were on
      three different tags, which is the same fault with nobody checking. */
-  var BUILD = "v002e";
+  var BUILD = "v002f";
   if (window.XIPlays && document.documentElement) {
     document.documentElement.setAttribute("data-build", BUILD);
   }
@@ -935,7 +935,7 @@
     var boxes = (o.grades || []).map(boxFor);
     while (boxes.length && boxes.length < R.QUESTIONS) boxes.push({ s: "x" });
     XIFullTime.panel($("ftPanel"), {
-      game: "ballpark", name: "Ballpark XI", no: no || null, date: day ? XIFullTime.dayLabel(day) : "",
+      game: "ballpark", name: "Ballpark XI", no: XINo.shown(no), date: day ? XIFullTime.dayLabel(day) : "",
       score: o.score, max: R.MAX_SCORE, boxes: boxes.length ? boxes : null,
       /* The owner, 28 Sep 2026: "Left side: circle with points and inside x/114.
      Underneath red or green 11 boxes for right or wrong. Right side: help used
@@ -945,7 +945,7 @@
       stats: (o.bangOns || 0) + " bang on · " + (o.inBallpark || 0) + " of " + R.QUESTIONS + " in the ballpark · " +
         (words[o.result] || ""),
       share: function () {
-        return "Ballpark XI" + (no ? " · No. " + no : "") + " · " + o.score + "/" + R.MAX_SCORE +
+        return "Ballpark XI" + (XINo.shown(no) ? " · No. " + XINo.shown(no) : "") + " · " + o.score + "/" + R.MAX_SCORE +
           (boxes.length ? "\n" + XIFullTime.squares(boxes) : "");
       },
       url: function () { return location.href.split("#")[0]; },
@@ -1008,7 +1008,7 @@
       day.className = "arch-day"; day.textContent = dayLabel(e.day);
       var theme = document.createElement("span");
       theme.className = "arch-theme";
-      theme.textContent = e.no === todayNo ? "Today" : "Board " + e.no;
+      theme.textContent = e.no === todayNo ? "Today" : "Board " + XINo.shown(e.no);
       var state = document.createElement("span");
       state.className = "arch-state"; state.textContent = "To play";
       b.appendChild(day); b.appendChild(theme); b.appendChild(state);
@@ -1080,7 +1080,7 @@
        board until then. */
     if (window.XIBar) {
       XIBar.mount($("xiBar"));
-      XIBar.set({ name: "Ballpark XI", no: data.no, day: data.day, old: data.no !== data.today,
+      XIBar.set({ name: "Ballpark XI", no: XINo.shown(data.no), day: data.day, old: data.no !== data.today,
                   progress: null, clock: null, score: 0, worth: null, subs: { left: R.SUBS, of: R.SUBS } });
     }
     /* THE CARD, NOT ANOTHER ROUND. A daily already finished on this device
@@ -1130,8 +1130,8 @@
     return /^\d+$/.test(raw || "") ? Number(raw) : null;
   })();
   if (permaNo) {
-    $("startKicker").textContent = "BOARD #" + permaNo;
-    $("startTitle").textContent = "Board #" + permaNo;
+    $("startKicker").textContent = "BOARD #" + XINo.shown(permaNo);
+    $("startTitle").textContent = "Board #" + XINo.shown(permaNo);
   }
   $("homeDaily").addEventListener("click", function () { kickOff(permaNo); });
 

@@ -15,8 +15,9 @@
  * it when assertions are added — REVIEW, not raise: a floor set to the exact
  * count flaps on an honest skip, and one left alone stops being able to refuse.
  */
+import { internalNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
-import { launchNumber } from "../../functions/_lib/games.js";
+import { firstBoard } from "../../functions/_lib/games.js";
 import { themeHubPath } from "../../functions/_lib/permalink.js";
 
 const BASE = "https://www.thexigames.com";
@@ -97,8 +98,10 @@ console.log("\nThe past opens and the future does not");
    live_check that does its own date arithmetic is a second opinion about what
    day it is. */
 const todayPage = await get("/football/crossword/daily");
-const todayNo = Number(((await todayPage.text())
-  .match(/rel="canonical" href="[^"]*\/football\/crossword\/daily\/(\d+)"/) || [])[1]) || null;
+/* The canonical carries the number a player sees; the API is asked with the
+   family's (shared/xi-number.js). */
+const todayNo = internalNo(((await todayPage.text())
+  .match(/rel="canonical" href="[^"]*\/football\/crossword\/daily\/(\d+)"/) || [])[1]);
 t("today's family board number is discoverable, so the checks below can run",
   !!todayNo, String(todayNo));
 
@@ -127,18 +130,20 @@ if (todayNo) {
      is. On a launch day that number is 0, which is not a board in any scheme —
      still the right thing to refuse, and said plainly rather than dressed up
      as a pre-launch board that does not exist. */
-  const firstNo = launchNumber("codeword") || 1;
+  /* And since 18 December 2026 the oldest board on offer is No. 1, not the
+     launch: firstBoard() is whichever came later. */
+  const firstNo = firstBoard("codeword") || 1;
   const beforeNo = firstNo - 1;
   const before = await get(`/api/codeword/daily?no=${beforeNo}`);
-  t("and a number from before this game existed is refused",
+  t("and a number from before its oldest board is refused",
     before.status === 404,
     beforeNo >= 1
-      ? `board ${beforeNo} is before Codeword's first, #${firstNo}`
+      ? `board ${beforeNo} is before the oldest on offer, #${firstNo}`
       : `Codeword launched on board ${firstNo}, so nothing precedes it; 0 is refused too`);
 
   /* A board that HAS gone, if there is one. On launch day there is not, and
      that is a legitimate skip rather than a failure. */
-  if (body && body.no > 1) {
+  if (body && body.no > firstNo) {
     const past = await get(`/api/codeword/daily?no=${todayNo - 1}`);
     t("yesterday's board opens, because its day has gone", past.status === 200,
       String(past.status));

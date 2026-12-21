@@ -20,6 +20,7 @@ import {
   answersIndex, answersBoard, publishedNumbers, sealed,
 } from "../../../_lib/answers-page.js";
 import { dailyDayKey } from "../../../_lib/daily.js";
+import { keyOfNo, noOfKey } from "../../../_lib/permalink.js";
 
 const NAME = "Grid XI";
 const GAME = "grid";
@@ -39,13 +40,15 @@ export async function onRequestGet({ env, params }) {
       game: GAME, name: NAME,
       published: published.map((no) => {
         const b = boardForDay(bank, dailyDayKey(no));
-        return { key: String(no), board: String(no), label: "Board #" + no + " — " + b.title };
+        return { key: keyOfNo(no), board: keyOfNo(no), label: "Board #" + keyOfNo(no) + " — " + b.title };
       }),
     });
   }
 
   if (!/^[1-9][0-9]{0,5}$/.test(parts[0])) return sealed();
-  const no = Number(parts[0]);
+  /* The address holds the number a player sees; the calendar is asked with the
+     family's (shared/xi-number.js). */
+  const no = noOfKey(parts[0]);
   if (published.indexOf(no) === -1) return sealed();
 
   const board = boardForDay(bank, dailyDayKey(no));
@@ -57,11 +60,11 @@ export async function onRequestGet({ env, params }) {
     note: a.member || null,
   }));
   return answersBoard({
-    game: GAME, name: NAME, key: String(no),
-    heading: "Board #" + no,
+    game: GAME, name: NAME, key: keyOfNo(no),
+    heading: "Board #" + keyOfNo(no),
     sub: board.title,
     rows,
-    prev: published.indexOf(no - 1) > -1 ? String(no - 1) : null,
-    next: published.indexOf(no + 1) > -1 ? String(no + 1) : null,
+    prev: published.indexOf(no - 1) > -1 ? keyOfNo(no - 1) : null,
+    next: published.indexOf(no + 1) > -1 ? keyOfNo(no + 1) : null,
   });
 }

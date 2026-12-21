@@ -10,7 +10,7 @@
  * more, 114 the ceiling. This file is the page: the landing the family
  * shares, the ladder of two rows, the clock, the answers list, the share.
  */
-var BUILD = "v002x";
+var BUILD = "v002y";
 
 (function () {
   "use strict";
@@ -230,7 +230,7 @@ var BUILD = "v002x";
       return;
     }
     if ($("startKicker")) {
-      $("startKicker").textContent = todayNo ? "TODAY · #" + todayNo : "TODAY";
+      $("startKicker").textContent = todayNo ? "TODAY · #" + XINo.shown(todayNo) : "TODAY";
     }
     $("startTitle").textContent = todayBoard.category;
     /* The hero says what the number means, then the rule that settles the
@@ -487,7 +487,7 @@ var BUILD = "v002x";
        by the category under the bar and has no number. */
     if (window.XIBar) {
       XIBar.mount($("xiBar"));
-      XIBar.set({ name: "HiLo XI", no: meta.no != null ? meta.no : null, day: meta.boardDay || null,
+      XIBar.set({ name: "HiLo XI", no: XINo.shown(meta.no), day: meta.boardDay || null,
                   old: mode === "free" && meta.no != null,
                   progress: null, clock: null, score: 0, worth: null, subs: null });
     }
@@ -858,10 +858,10 @@ var BUILD = "v002x";
       o.daily ? "" : "Free play, not counted in your run",
       o.verified ? "Verified by the server" : ""].filter(Boolean).join(" · ");
     XIFullTime.panel($("ftPanel"), {
-      game: "hilo", name: "HiLo XI", no: o.no, date: o.day ? XIFullTime.dayLabel(o.day) : "",
+      game: "hilo", name: "HiLo XI", no: XINo.shown(o.no), date: o.day ? XIFullTime.dayLabel(o.day) : "",
       score: o.score, max: 114, boxes: boxes, stats: stats, tally: true,
       share: function () {
-        return "HiLo XI" + (o.no != null ? " · No. " + o.no : "") + " · " + o.score + "/114\n" + XIFullTime.squares(boxes);
+        return "HiLo XI" + (XINo.shown(o.no) ? " · No. " + XINo.shown(o.no) : "") + " · " + o.score + "/114\n" + XIFullTime.squares(boxes);
       },
       url: function () { return location.href.split("#")[0]; },
       /* A REAL CHALLENGE where the server will make one: a club board this
@@ -1078,7 +1078,7 @@ var BUILD = "v002x";
     };
     function startToday() {
       startRound(todayBoard, "daily",
-        { day: serverDay, kicker: todayNo ? "TODAY · #" + todayNo : "TODAY", no: todayNo, boardDay: serverDay });
+        { day: serverDay, kicker: todayNo ? "TODAY · #" + XINo.shown(todayNo) : "TODAY", no: todayNo, boardDay: serverDay });
     }
     $("homeFeatured").onclick = function () {
       if (!featured) { toast("No board this week"); return; }
@@ -1132,7 +1132,7 @@ var BUILD = "v002x";
       if (perma && /^[0-9]{1,6}$/.test(perma)) {
         var pn = Number(perma);
         openDay({ no: pn }, pn === r.todayNo
-          ? "TODAY" : "PREVIOUS PUZZLE " + DOT + " BOARD #" + pn);
+          ? "TODAY" : "PREVIOUS PUZZLE " + DOT + " BOARD #" + XINo.shown(pn));
         if (window.XIChrome && window.XIChrome.permalink) {
           window.XIChrome.permalink.aged("hilo", (r.todayNo || 0) - pn);
         }

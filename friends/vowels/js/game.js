@@ -15,7 +15,7 @@
  *   - no practice. There is now an archive picker and a finals catalogue; what
  *     is still missing is a practice mode, which this game may never want.
  */
-var BUILD = "v001c";
+var BUILD = "v001d";
 
 (function () {
   "use strict";
@@ -138,8 +138,8 @@ var BUILD = "v001c";
      boards already released, so it can never name a future XI. */
 function renderLanding() {
     var today = state.todayNo || 0;
-    var first = state.firstNo || 1;
-    if (today >= first) $("homePreviousCount").textContent = (today - first + 1) + " boards so far";
+    var count = today - firstNo() + 1;
+    if (today && count > 0) $("homePreviousCount").textContent = count + (count === 1 ? " board so far" : " boards so far");
     renderForm();
     nameTodaysAction();
   }
@@ -189,6 +189,7 @@ function renderLanding() {
     var n = new Date();
     return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
   }
+  function firstNo() { return state.firstNo || XINo.FIRST; }
   function anchor() { return dayAnchor || { no: state.todayNo || 0, ms: todayUTC() }; }
   function dateForNo(no) { var a = anchor(); return new Date(a.ms + (no - a.no) * DAY_MS); }
   function noForDate(ms) { var a = anchor(); return a.no + Math.round((ms - a.ms) / DAY_MS); }
@@ -260,7 +261,7 @@ function renderLanding() {
     for (i = 1; i <= days; i++) {
       var no = noForDate(Date.UTC(first.y, first.m, i));
       var cls = "xic-cal-cell", body = "";
-      if (no < (state.firstNo || 1) || no > today) {
+      if (no < firstNo() || no > today) {
         cls += " none";
       } else if (played[no]) {
         cls += " done";
@@ -281,21 +282,21 @@ function renderLanding() {
         cls += " open";
       }
       out.push('<button type="button" class="' + cls + '" data-no="' +
-        (no >= 1 && no <= today ? no : "") + '"><span>' + i + "</span>" + body + "</button>");
+        (no >= firstNo() && no <= today ? no : "") + '"><span>' + i + "</span>" + body + "</button>");
     }
     grid.innerHTML = out.join("");
 
     /* Never past the month today falls in, and never before the first board:
        an arrow that does nothing is worse than one that is plainly off. */
     var thisMonth = monthOf(dateForNo(today || 1));
-    var firstEver = monthOf(dateForNo(1));
+    var firstEver = monthOf(dateForNo(firstNo()));
     $("calNext").disabled = first.y > thisMonth.y ||
       (first.y === thisMonth.y && first.m >= thisMonth.m);
     $("calPrev").disabled = first.y < firstEver.y ||
       (first.y === firstEver.y && first.m <= firstEver.m);
 
     var left = 0;
-    for (i = today - 1; i >= 1; i--) if (!played[i]) left++;
+    for (i = today - 1; i >= firstNo(); i--) if (!played[i]) left++;
     $("archiveSub").textContent = left === 0
       ? "You have played every board so far."
       : left + (left === 1 ? " board" : " boards") + " left to play";
@@ -1394,7 +1395,7 @@ function drawPitch() {
     ftShown = o;
     if (!window.XIFullTime || !XIFullTime.panel) return;
     XIFullTime.panel($("ftPanel"), {
-      game: "vowels_fr", name: "Vowels XI: Friends", no: o.no, date: o.day ? XIFullTime.dayLabel(o.day) : "",
+      game: "vowels_fr", name: "Vowels XI: Friends", no: XINo.shown(o.no), date: o.day ? XIFullTime.dayLabel(o.day) : "",
       score: o.score, max: SCORING.MAX_SCORE, boxes: o.boxes, stats: o.stats +
         (o.verified ? " · Verified by the server" : ""),
       /* The owner, 28 Sep 2026: "Left side: circle with points and inside x/114.
@@ -1403,7 +1404,7 @@ function drawPitch() {
          help is who came off the bench. */
       help: o.bench ? [o.bench + " points of help"] : [],
       share: function () {
-        return "Vowels XI: Friends" + (o.no != null ? " · No. " + o.no : "") + " · " + o.score + "/" + SCORING.MAX_SCORE +
+        return "Vowels XI: Friends" + (XINo.shown(o.no) ? " · No. " + XINo.shown(o.no) : "") + " · " + o.score + "/" + SCORING.MAX_SCORE +
           (o.boxes ? "\n" + XIFullTime.squares(o.boxes) : "");
       },
       url: function () { return location.href.split("#")[0]; },
@@ -1572,7 +1573,7 @@ function drawPitch() {
        board, forever. It wins over ?no= because it is the address the visitor
        actually came to. */
     var asked = permalinkKey();
-    return { kind: "daily", no: Number(asked || params.get("no")) || null,
+    return { kind: "daily", no: Number(asked) || XINo.internal(params.get("no")),
              fromLink: !!asked, cy: cy };
   }
 
@@ -1667,7 +1668,7 @@ function drawPitch() {
            (the same date the calendar gives it) and whether it is today's. */
         if (window.XIBar) {
           XIBar.mount($("xiBar"));
-          XIBar.set({ name: "Vowels XI: Friends", no: board.no,
+          XIBar.set({ name: "Vowels XI: Friends", no: XINo.shown(board.no),
                       day: new Date(dateForNo(board.no)).toISOString().slice(0, 10),
                       old: !!state.todayNo && board.no !== state.todayNo,
                       progress: "0/" + ((board.slots || []).length || 5), clock: "–",
@@ -1735,8 +1736,8 @@ function drawPitch() {
        in the board's address, so it is worth saying on the card somebody is
        about to press. */
     return board.no === board.today
-      ? "TODAY · #" + board.no
-      : "BOARD #" + board.no;
+      ? "TODAY · #" + XINo.shown(board.no)
+      : "BOARD #" + XINo.shown(board.no);
   }
 
   /* THE ADDRESS SAYS WHICH BOARD IS OPEN, so it can be copied and come back

@@ -109,7 +109,11 @@ t("it says out loud that the answers are inside it",
      accounting check below, which named scoring.js when it was taken out. */
   t("the builder's verbatim inlines are read from it, and the read found some",
     verbatim.length > 0, verbatim.join(", ") || "none found in the builder");
-  const inlined = new Set([...libs, ...handlerFiles, ...verbatim]);
+  /* The board count's own rule, inlined with its first board moved to 1 so the
+     picker reaches the whole bank. Asserted in the FILE, then counted as in. */
+  t("the board count is inlined, and starts at the bank's first board",
+    /var FIRST = 1;/.test(html) && /var XI_NO = XINo;/.test(html));
+  const inlined = new Set([...libs, ...handlerFiles, ...verbatim, "shared/xi-number.js"]);
 
   /* TWO FILES ARE REACHED AND NOT IN THAT LIST, AND BOTH ARE CORRECT. Named
      one at a time with the reason, because "some imports are fine to miss" is

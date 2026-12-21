@@ -10,23 +10,22 @@
  * its own copy of the shell's CSS, which is how the answers looked like a
  * different site from the game they belong to.
  */
-import { dailyNumber, answersAvailable, ANSWERS_AFTER_DAYS } from "../../../_lib/daily.js";
+import { ANSWERS_AFTER_DAYS } from "../../../_lib/daily.js";
 import { sitePage, htmlResponse } from "../../../_lib/site-page.js";
-import { permalinkPath } from "../../../_lib/permalink.js";
+import { publishedNumbers } from "../../../_lib/answers-page.js";
+import { permalinkPath, keyOfNo } from "../../../_lib/permalink.js";
 
 export async function onRequestGet() {
-  const today = dailyNumber();
-  const newest = today - ANSWERS_AFTER_DAYS - 1;
   const links = [];
-  for (let no = newest; no >= 1; no--) {
-    if (answersAvailable(no, today)) {
-      /* AND THE BOARD ITSELF, not only what was in it. The permalinks had
-         one route in from this whole site — a detail page linking the board it
-         was about — so a reader who wanted to PLAY a past board had to open
-         its answers first. */
-      links.push(`<li><a href="/football/crossword/answers/${no}">Board #${no} — clues and answers</a>` +
-        ` <a class="meta" href="${permalinkPath("crossword", String(no))}">Play this board</a></li>`);
-    }
+  /* The published list is the family's one (answers-page.js); the number in a
+     link and on the page is the one a player sees. */
+  for (const no of publishedNumbers("crossword").map(keyOfNo)) {
+    /* AND THE BOARD ITSELF, not only what was in it. The permalinks had
+       one route in from this whole site — a detail page linking the board it
+       was about — so a reader who wanted to PLAY a past board had to open
+       its answers first. */
+    links.push(`<li><a href="/football/crossword/answers/${no}">Board #${no} — clues and answers</a>` +
+      ` <a class="meta" href="${permalinkPath("crossword", no)}">Play this board</a></li>`);
   }
   const body = links.length
     ? `<h1>Crossword XI — answers</h1>
@@ -37,7 +36,7 @@ Newer boards stay sealed so the archive is worth playing.</p>
 <a class="cta ghost" href="/football/crossword/archive/">Every board</a>`
     : `<h1>Crossword XI — answers</h1>
 <p class="sub">Answers appear here once a board is more than ${ANSWERS_AFTER_DAYS} days old.
-The game is new — the first will arrive shortly.</p>
+No board is that old yet — the first will arrive shortly.</p>
 <a class="cta" href="/football/crossword/">Play today's board</a>
 <a class="cta ghost" href="/football/crossword/archive/">Every board</a>`;
 

@@ -17,7 +17,7 @@ import { sitePage, htmlResponse, esc } from "./site-page.js";
 /* WHERE A BOARD LIVES IS ONE FACT IN ONE PLACE. permalinkPath builds the
    address and dailyNoForDay turns a day into the number a board is addressed
    by; neither is restated here, and neither is date-shaped. */
-import { permalinkPath, keyLabel } from "./permalink.js";
+import { permalinkPath, keyLabel, keyOfNo } from "./permalink.js";
 import { dailyNoForDay } from "./daily.js";
 
 const SITE = "https://www.thexigames.com";
@@ -330,7 +330,7 @@ function staleBoardDoor(club) {
  * would work, via a redirect, and would be wrong on every page. */
 export function themePath(slug) { return `/football/hilo/theme/${slug}/`; }
 
-function dailyHref(day) { return permalinkPath("hilo", dailyNoForDay(day)); }
+function dailyHref(day) { return permalinkPath("hilo", keyOfNo(dailyNoForDay(day))); }
 
 /* THE DAY IS IN THE LINK, NOT ONLY BESIDE IT. A subtitle is a description of
    what the number means, so boards of the same kind share one word for word:
@@ -342,8 +342,7 @@ function dailyHref(day) { return permalinkPath("hilo", dailyNoForDay(day)); }
    no way to choose. The visible text stays short; the accessible name carries
    the date that makes it unique. */
 function themeEntry(e) {
-  const no = dailyNoForDay(e.day);
-  const label = keyLabel("hilo", no);
+  const label = keyLabel("hilo", keyOfNo(dailyNoForDay(e.day)));
   const what = e.subtitle || e.category;
   return `<li><a href="${esc(dailyHref(e.day))}" aria-label="${esc(what)} — the board from ${esc(label)}">` +
     `${esc(what)}</a><span class="meta">${esc(label)}</span></li>`;

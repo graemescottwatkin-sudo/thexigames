@@ -297,7 +297,7 @@
   // falls outside it, dailyBans() returns null and the Daily plays as before.
   /* The build this file came from. Visible in the footer and on the console, so
      "is the new version actually live?" is a question with an answer. */
-  var BUILD = "v004z";
+  var BUILD = "v005a";
   /* WHAT THIS GAME IS CALLED on its Full Time panel and in the tab, and whether it has a league to show.
      One line, so tools/build_friendscrossword.js rewrites it in one place:
      the Friends board has its own name, its own word for the end, and no
@@ -1404,7 +1404,7 @@
     if (window.XIBar) {
       window.XIBar.mount($("xiBar"));
       var isDaily = board.kind === "daily";
-      window.XIBar.set({ name: "Crossword XI", no: isDaily ? board.no : null,
+      window.XIBar.set({ name: "Crossword XI", no: isDaily ? XINo.shown(board.no) : null,
                   day: isDaily ? FCW.localDateKey(FCW.dailyDate(board.no)) : null,
                   old: isDaily && board.no !== today(),
                   progress: "0/" + puzzle.entries.length, clock: "0'", score: null, worth: null, subs: null });
@@ -1418,7 +1418,7 @@
            the honest move is the link, not the silence. Today's board can
            never match: the server refuses its answers for answersAfter days. */
         (answersPublished(board.no)
-          ? ' &middot; <a class="strap-ans" href="answers/' + board.no +
+          ? ' &middot; <a class="strap-ans" href="answers/' + XINo.shown(board.no) +
             '">Answers published</a>'
           : "")
       : (board.kind === "theme" && themeLabel
@@ -3383,7 +3383,7 @@
   function renderAdmin() {
     apiAuth("/api/admin/summary").then(function (d) {
       var rows = [
-        statusRow("Today", "#" + d.today + " \u00B7 " + FCW.dailyPhase(d.today).label),
+        statusRow("Today", "#" + XINo.shown(d.today) + " \u00B7 " + FCW.dailyPhase(d.today).label),
         statusRow("Accounts", d.users),
         statusRow("Results stored", d.results),
         statusRow("Mine", d.myResults),
@@ -3925,7 +3925,7 @@
             rows.push(statusRow("Clue tracking", "pool predates clue_ids \u2014 re-import", false));
           }
           rows.push(statusRow("Dailies stored", d.firstDay + "\u2013" + d.lastDay));
-          rows.push(statusRow("Today", "#" + d.today,
+          rows.push(statusRow("Today", "#" + XINo.shown(d.today),
             d.daysLeft === null ? null : d.daysLeft >= 0));
           rows.push(statusRow("Days remaining", d.daysLeft,
             d.daysLeft === null ? null : d.daysLeft > 14));
@@ -4954,7 +4954,7 @@
     var el = $("rClockNote");
     if (!el) return;
     el.textContent = "Not recorded \u2014 this is " + FCW.dailyPhase(playedNo).label.toLowerCase() +
-      ", and today's is #" + todayNo + ".";
+      ", and today's is #" + XINo.shown(todayNo) + ".";
     el.style.display = "";
   }
   /* The record for the phase being played. During pre-season that is the
@@ -5392,7 +5392,7 @@
        help goes beside the ring as a list, and the outcome line -- where a
        theme has no league to put it in -- goes under the boxes. */
     window.XIFullTime.panel($("ftPanel"), {
-      game: "crossword", name: name, no: board.kind === "daily" ? board.no : null,
+      game: "crossword", name: name, no: board.kind === "daily" ? XINo.shown(board.no) : null,
       kicker: FT.kicker,
       date: board.kind === "daily" ? window.XIFullTime.dayLabel(FCW.localDateKey(FCW.dailyDate(board.no))) : null,
       score: score, max: FCW.SCORING.MAX_SCORE,
@@ -6215,7 +6215,7 @@
       /* The local `today` here is the NUMBER, not the helper of the same
          name in the outer scope — which is what this called first, and a
          number is not a function. */
-      $("homeDailyKicker").textContent = comp + " \u00B7 #" + today;
+      $("homeDailyKicker").textContent = comp + " \u00B7 #" + XINo.shown(today);
     }
     $("homeDaily").classList.toggle("hero", true);
     $("homeDaily").classList.toggle("soon", !DAILY_OPEN);
@@ -7867,7 +7867,7 @@
       var real = FCW.dailyDate(no).toDateString() === date.toDateString();
       var cls = "xic-cal-cell";
       var body = "";
-      if (!real || no > today) {
+      if (!real || no < XINo.FIRST || no > today) {
         cls += " none";
       } else if (played[no]) {
         cls += " done";
@@ -7891,11 +7891,11 @@
          has a published page, and the calendar says which ones — both as
          honesty about what an old score can mean, and as the way TO the page
          from inside the game. */
-      if (real && no <= today && answersPublished(no)) {
+      if (real && no >= XINo.FIRST && no <= today && answersPublished(no)) {
         cls += " ans";
         body += '<i class="xic-cal-ans" title="Answers published">A</i>';
       }
-      out.push('<button class="' + cls + '" data-no="' + (real ? no : "") + '">' +
+      out.push('<button class="' + cls + '" data-no="' + (real && no >= XINo.FIRST ? no : "") + '">' +
         "<span>" + i + "</span>" + body + "</button>");
     }
     grid.innerHTML = out.join("");
@@ -7904,11 +7904,13 @@
        a next arrow that does nothing is worse than one that is plainly off. */
     var thisMonth = startOfMonth(FCW.dailyDate(today));
     $("calNext").disabled = first >= thisMonth;
-    var firstEver = startOfMonth(FCW.dailyDate(1));
+    /* THE OLDEST BOARD STILL ON OFFER, not the family's first: the count
+       restarted on 18 December 2026 (shared/xi-number.js). */
+    var firstEver = startOfMonth(FCW.dailyDate(XINo.FIRST));
     $("calPrev").disabled = first <= firstEver;
 
     var left = 0;
-    for (i = today - 1; i >= 1; i--) if (!played[i]) left++;
+    for (i = today - 1; i >= XINo.FIRST; i--) if (!played[i]) left++;
     $("archiveSub").textContent = left === 0
       ? "You have played every board so far."
       : left + (left === 1 ? " board" : " boards") + " left to play";
@@ -7944,7 +7946,7 @@
     loadResults().forEach(function (r) {
       if (r && r.mode === "daily" && r.dailyNo != null) played[r.dailyNo] = true;
     });
-    for (var n = FCW.dailyNumber() - 1; n >= 1; n--) if (!played[n]) return n;
+    for (var n = FCW.dailyNumber() - 1; n >= XINo.FIRST; n--) if (!played[n]) return n;
     return null;
   }
 
@@ -7959,7 +7961,7 @@
       if (r && r.mode === "daily" && r.dailyNo != null) played[r.dailyNo] = true;
     });
     var left = 0;
-    for (n = FCW.dailyNumber() - 1; n >= 1; n--) if (!played[n]) left++;
+    for (n = FCW.dailyNumber() - 1; n >= XINo.FIRST; n--) if (!played[n]) left++;
     el.textContent = left === 0 ? "All caught up"
       : left === 1 ? "1 to play" : left + " to play";
   }

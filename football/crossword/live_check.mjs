@@ -16,6 +16,7 @@
  * Anything it cannot see from outside is listed at the end rather than passed
  * over in silence — a check that quietly skips is worse than no check.
  */
+import { shownNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -236,7 +237,7 @@ console.log(`\n${SITE}\n`);
   const dailyRes = await fetch(HUB + "/api/daily", { headers: { accept: "application/json" } });
   const day = dailyRes.ok ? await dailyRes.json() : null;
   if (day && day.dailyNo) {
-    const sealed = await fetch(HUB + "/football/crossword/answers/" + day.dailyNo);
+    const sealed = await fetch(HUB + "/football/crossword/answers/" + shownNo(day.dailyNo));
     t("today's answers are refused", sealed.status === 404, `HTTP ${sealed.status}`);
     t("and the refusal is not cacheable",
       /no-store/.test(sealed.headers.get("cache-control") || ""),
@@ -578,12 +579,12 @@ console.log(`
   /* IT MUST ALWAYS CARRY THE WAY BACK TO PLAY, and it links boards once there
      are any. Requiring a /daily/N link unconditionally was right while boards
      had aged past the seal; in the game's first week the index has none to
-     link and says "The game is new" instead, so this failed for the page being
+     link and says "No board is that old yet" instead, so this failed for the page being
      honest. The archive link is demanded in BOTH states — that is the half
      that keeps the page from being a dead end — and the empty state must say
      so rather than simply being blank. */
   const ansIdxLinks = /href="\/football\/crossword\/daily\/\d+"/.test(ansIdxHtml);
-  const ansIdxNew = /The game is new/.test(ansIdxHtml);
+  const ansIdxNew = /No board is that old yet/.test(ansIdxHtml);
   t("the answers index links boards and the archive",
     ansIdx.status === 200 && ansIdxLinks !== ansIdxNew &&
     ansIdxHtml.includes('href="/football/crossword/archive/"'),

@@ -17,6 +17,7 @@
  * handler functions, so a payload that would not survive the wire — a name in
  * the JSON, a token the server refuses — fails here the same way.
  */
+import { FIRST_NO, shownNo } from "../../functions/_lib/daily.js";
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { onRequestGet as dailyGet } from "../../functions/api/scrambled/daily.js";
@@ -61,6 +62,14 @@ const settle = async (n = 4) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
+/* THE RING'S FIRST BOARD, AT AN ADDRESS THE SITE STILL HAS. This was ?no=1;
+   an address counts from the restart of 18 December 2026 (shared/xi-number.js)
+   and boards from before it are not served, so the oldest number on offer that
+   lands on the ring's first board is walked to. FAMILY_NO is what the server
+   and a save speak, PAGE_NO is what an address carries. */
+let FAMILY_NO = FIRST_NO;
+while ((FAMILY_NO - 1) % SC_BOARDS.length !== 0) FAMILY_NO++;
+const PAGE_NO = shownNo(FAMILY_NO);
 const ORIGIN = "http://localhost";
 const ROUTES = {
   "/api/scrambled/daily": (req) => dailyGet({ request: req }),
@@ -96,7 +105,7 @@ async function routedFetch(input, init) {
    open to any board up to today, so #1 is always reachable and always the
    same. */
 const dom = new JSDOM(fs.readFileSync("football/scrambled/index.html", "utf8"), {
-  url: ORIGIN + "/football/scrambled/?no=1",
+  url: ORIGIN + "/football/scrambled/?no=" + PAGE_NO,
   runScripts: "outside-only",
   pretendToBeVisual: true,
 });
@@ -119,7 +128,7 @@ window.Response = Response;
 const sharedTexts = [];
 Object.defineProperty(window.navigator, "share", { configurable: true,
   value: (o) => { sharedTexts.push(o && o.text); return Promise.resolve(); } });
-for (const f of ["shared/xi-plays.js", "shared/xi-keys.js", "shared/xi-fulltime.js", "football/scrambled/js/config.js", "football/scrambled/js/scoring.js", "football/scrambled/js/game.js"]) {
+for (const f of ["shared/xi-number.js", "shared/xi-plays.js", "shared/xi-keys.js", "shared/xi-fulltime.js", "football/scrambled/js/config.js", "football/scrambled/js/scoring.js", "football/scrambled/js/game.js"]) {
   window.eval(fs.readFileSync(f, "utf8"));
 }
 
@@ -150,7 +159,7 @@ t("and it is the board that was asked for",
      the number; whether the shell calls it today's is a different statement
      and is the next check's business. Both labels are accepted and the number
      is pinned, so asking for the wrong board still fails. */
-  $("startKicker").textContent.trim().toUpperCase().endsWith("#1") &&
+  $("startKicker").textContent.trim().toUpperCase().endsWith("#" + PAGE_NO) &&
   /^(TODAY|BOARD)/.test($("startKicker").textContent.trim().toUpperCase()),
   $("startKicker").textContent);
 t("and states the pool, so nobody is guessing at the whole of football",
@@ -169,7 +178,7 @@ t("the pitch is up", shown("screenGame"));
 t("kick off posts a play start naming the game and the board",
   plays.length === 1 && plays[0].event === "start" && plays[0].game === "scrambled" &&
   /* Board one, because the page was opened at ?no=1 and the kicker said so. */
-  plays[0].boardKey === "sc:1" && plays[0].total === 11 &&
+  plays[0].boardKey === "sc:" + FAMILY_NO && plays[0].total === 11 &&
   typeof plays[0].playId === "string" && plays[0].playId.length >= 8,
   plays.length + " posted: " + plays.map((p) => p.event + (p.boardKey ? " " + p.boardKey : "")).join(", "));
 t("eleven tiles are drawn", doc.querySelectorAll(".slot").length === 11);
@@ -763,7 +772,7 @@ console.log("\n=== What the wire actually carried ===");
    fetched today's board and compared it against board one's hint values, and
    the 1966 pool line contains the word "England" — so the check went red for a
    reason that had nothing to do with a leak. */
-const payload = await (await routedFetch("/api/scrambled/daily?no=1")).json();
+const payload = await (await routedFetch("/api/scrambled/daily?no=" + FAMILY_NO)).json();
 const wire = JSON.stringify(payload);
 t("the daily payload holds no name",
   board.slots.every((s) => wire.indexOf(s.name) === -1));

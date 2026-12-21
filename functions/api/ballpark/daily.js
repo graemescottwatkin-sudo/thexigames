@@ -21,6 +21,7 @@ import {
   mayOpenArchive, archiveRefusal, daysBack, FREE_ARCHIVE_DAYS,
 } from "../../_lib/archive.js";
 import { clockFor } from "../../_lib/preview.js";
+import { firstBoard } from "../../_lib/games.js";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -37,6 +38,8 @@ export async function onRequestGet(context) {
   const asked = url.searchParams.get("no");
   const no = asked === null ? today : Number(asked);
   if (!Number.isInteger(no) || no < 1) return bad("Not a board number.");
+  /* Before the oldest board the game still offers (games.js): not a board. */
+  if (no < firstBoard("ballpark")) return bad("No board.", 404);
   if (no > today) return bad("That board is not out yet.", 403);
 
   const day = dailyDayKey(no);

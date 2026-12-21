@@ -146,7 +146,18 @@ const libs = [
 ].map((f) => `/* ===== ${f} ===== */\n${plain(read(f))}`).join("\n\n");
 
 /* Bank first: sc-board.js reads SC_BOARDS. */
-const libsAll = "/* ===== the board bank ===== */" + String.fromCharCode(10) +
+/* THE TESTER COUNTS FROM THE BANK'S FIRST BOARD, not from the restart of 18
+   December 2026. The site offers boards from FIRST on and nothing before it;
+   this file is for proofing every board there is, so here FIRST is 1 and
+   "#7" is the seventh board in the picker. The file is the real one in every
+   other respect, and an anchor that has moved stops the build. */
+const FIRST_LINE = "var FIRST = 92;";
+const numberJs = read("shared/xi-number.js");
+if (!numberJs.includes(FIRST_LINE)) throw new Error("shared/xi-number.js no longer says " + FIRST_LINE);
+const testerNumber = numberJs.replace(FIRST_LINE, "var FIRST = 1;");
+
+const libsAll = testerNumber + "\nvar XI_NO = XINo;\n" +
+  "/* ===== the board bank ===== */" + String.fromCharCode(10) +
   bankJs + String.fromCharCode(10, 10) + libs;
 
 const handlers = [

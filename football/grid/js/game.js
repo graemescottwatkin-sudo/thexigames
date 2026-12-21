@@ -32,7 +32,7 @@
 
   var R = window.XIGR_RULES;
   var $ = function (id) { return document.getElementById(id); };
-  var BUILD = "v002x";
+  var BUILD = "v002y";
 
   var S = {
     board: null,          // the PUBLIC board: shape, lengths, crossings. No letters.
@@ -249,7 +249,7 @@
     /* Today's board says so; a board opened at its own address says which
        board it is. It said "TODAY · #8" over /daily/4 until v002m. */
     $("gdKicker").textContent = S.today && S.no !== S.today
-      ? "BOARD #" + S.no : "TODAY · #" + (S.no || "");
+      ? "BOARD #" + XINo.shown(S.no) : "TODAY · #" + (XINo.shown(S.no) || "");
 
     var left = Math.max(0, S.turns === null ? R.TURNS_START : S.turns);
     $("gdTurns").textContent = left;
@@ -579,7 +579,7 @@
       (o.banked ? '<p class="gd-replay"><button class="gd-ghost" id="gdReplay" type="button">Play it again</button></p>' : "");
     if (!window.XIFullTime || !XIFullTime.panel) return;
     XIFullTime.panel($("ftPanel"), {
-      game: "grid", name: "Grid XI", no: o.no, date: o.day ? XIFullTime.dayLabel(o.day) : "",
+      game: "grid", name: "Grid XI", no: XINo.shown(o.no), date: o.day ? XIFullTime.dayLabel(o.day) : "",
       score: o.score, max: R.MAX_SCORE, boxes: o.boxes,
       /* The owner, 28 Sep 2026: "Left side: circle with points and inside x/114.
      Underneath red or green 11 boxes for right or wrong. Right side: help used
@@ -592,7 +592,7 @@
          the board is over and they are this player's to read. */
       answers: o.answers,
       share: function () {
-        return "Grid XI" + (o.no != null ? " · No. " + o.no : " · Free play") + " · " + o.score + "/" + R.MAX_SCORE +
+        return "Grid XI" + (o.no != null ? " · No. " + XINo.shown(o.no) : " · Free play") + " · " + o.score + "/" + R.MAX_SCORE +
           (o.boxes ? "\n" + XIFullTime.squares(o.boxes) : "");
       },
       url: function () { return location.href.split("#")[0]; },
@@ -760,7 +760,7 @@
       /* THE FAMILY'S TOP BAR, named with the board the server sent. */
       if (window.XIBar) {
         XIBar.mount($("xiBar"));
-        XIBar.set({ name: "Grid XI", no: r.no, day: r.day, old: !!r.today && r.no !== r.today,
+        XIBar.set({ name: "Grid XI", no: XINo.shown(r.no), day: r.day, old: !!r.today && r.no !== r.today,
                     progress: null, clock: null, score: null, worth: null, subs: null });
       }
       if (r.today && r.no !== r.today && window.XIChrome && window.XIChrome.permalink) {

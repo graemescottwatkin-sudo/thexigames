@@ -38,7 +38,7 @@ const CHECK = process.argv.includes("--check");
 const read = (p) => readText(path.join(ROOT, p));
 
 /* THE TAG LIVES HERE, written into both generated pages. Bump, regenerate. */
-const TAG = "v001c";
+const TAG = "v001d";
 
 /* Football Scrambled's own tag, read from its page: config.js and scoring.js
    are the engine's, loaded from football's folder at football's tag, the way
@@ -400,18 +400,16 @@ function script(g) {
     `$("benchFor").textContent = "Answer " + (slot.row || "") + ", (" + slotLen.join(",") + ")";`, "the bench's label");
   s = once(s, `$("echoPos").textContent = slot.pos;`, `$("echoPos").textContent = "Answer " + (slot.row || "");`, "the echo's label");
 
-  /* THE LANDING: previous dailies only, counted from the Friends first day. */
+  /* THE LANDING: previous dailies only, counted from the oldest board on offer
+     (firstNo(), which the server names with every board). */
   s = replaceFn(s, "renderLanding", "homeFeaturedName", `
   function renderLanding() {
     var today = state.todayNo || 0;
-    var first = state.firstNo || 1;
-    if (today >= first) $("homePreviousCount").textContent = (today - first + 1) + " boards so far";
+    var count = today - firstNo() + 1;
+    if (today && count > 0) $("homePreviousCount").textContent = count + (count === 1 ? " board so far" : " boards so far");
     renderForm();
     nameTodaysAction();
   }`);
-  s = once(s, "if (board.today) state.todayNo = board.today;",
-    "if (board.today) state.todayNo = board.today;\n        if (typeof board.first === \"number\") state.firstNo = board.first;", "the first day");
-  s = once(s, "if (no < 1 || no > today) {", "if (no < (state.firstNo || 1) || no > today) {", "the calendar's first day");
 
   /* THE CLOCK'S LINE, without football's ninety minutes and half time. */
   s = once(s, `$("startClock").textContent = "Ninety minutes in " +

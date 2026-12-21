@@ -11,6 +11,7 @@ import {
   consonantsPublic, SETS,
 } from "../../_lib/sc-board.js";
 import { dailyNumber, dailyDayKey } from "../../_lib/daily.js";
+import { firstBoard } from "../../_lib/games.js";
 import { mayOpenArchive, archiveRefusal, backForBoard, FREE_ARCHIVE_DAYS } from "../../_lib/archive.js";
 import { clockFor } from "../../_lib/preview.js";
 
@@ -33,6 +34,8 @@ export async function dailyFor(context, set, game) {
   const no = asked === null ? today : Number(asked);
 
   if (!Number.isInteger(no) || no < 1) return bad("Not a board number.");
+  /* Before the oldest board the game still offers (games.js): not a board. */
+  if (no < firstBoard(game)) return bad("No board.", 404);
   /* ONE RULE, ONE PLACE. This read `no > today` and returned 403 — the same
      rule playableTokenNo already implements for the guess and reveal routes,
      written a second time. They agreed until the archive was opened for
@@ -83,10 +86,12 @@ export async function dailyFor(context, set, game) {
        UTC midnight, slid the whole calendar a day. A number and its day is a
        fact that never goes stale, so the page counts from this instead. */
     day: dailyDayKey(no),
-    /* THE FRIENDS RING'S FIRST DAY, for its calendar and its "so far": its
-       boards begin at launch, not at the family's board 1. Football's payload
-       is unchanged. */
-    ...(set !== "sc" ? { first: SETS[set].first() } : {}),
+    /* THE OLDEST BOARD ON OFFER, for the calendar and its "so far". The later
+       of the game's launch and the restart of 18 December 2026, asked of
+       games.js. It is NOT where the ring starts counting from: that is
+       SETS[set].first() in sc-board.js, and moving it would change which board
+       a day gets. */
+    first: firstBoard(game),
     /* For the calendar's locked days; the rule stays here, the page draws it. */
     freeArchiveDays: FREE_ARCHIVE_DAYS,
   });

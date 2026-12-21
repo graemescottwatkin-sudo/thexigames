@@ -60,7 +60,7 @@ function makeBoard() {
     options: ["BRight" + i, "BWrong" + i + "a", "BWrong" + i + "b", "BWrong" + i + "c"],
     answerType: "club", difficulty: "medium",
   }));
-  return { id: "XIQF-20260914", date: "2026-09-14", no: 20, questions, bench };
+  return { id: "XIQF-20260914", date: "2026-09-14", no: 111, questions, bench };
 }
 
 /* The truth the page is never told. Keyed by question id. */
@@ -96,7 +96,7 @@ function server(board, opts = {}) {
     }
     if (pathname === "/api/quickfire/archive") {
       return [200, { source: "d1", today: board.date, lastDay: board.date, count: 2,
-                     boards: [{ day: "2026-09-14", no: 20 }, { day: "2026-09-13", no: 19 }] }];
+                     boards: [{ day: "2026-09-14", no: 111 }, { day: "2026-09-13", no: 110 }] }];
     }
     if (pathname === "/api/quickfire/play") {
       round.playId = "round-1";
@@ -216,6 +216,7 @@ async function open(opts = {}) {
   const seasons = [];
   w.XISeason = { record: (day) => seasons.push(day) };
 
+  w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
   w.eval(fulltime);
   w.eval(config);
   w.eval(game);
@@ -236,7 +237,7 @@ console.log("=== The page comes up on a board ===");
 {
   const { doc, w } = await open();
   t("the start screen is shown, not the loader", visible(doc, "screenStart") && !visible(doc, "screenLoading"));
-  t("it names the board by its family number",
+  t("it names the board by the number a player sees, 20 for the family's 111",
     /No\. 20/.test(doc.getElementById("startDate").textContent),
     doc.getElementById("startDate").textContent);
   t("and calls it today's Daily",

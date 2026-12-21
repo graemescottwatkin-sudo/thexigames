@@ -37,7 +37,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { localResources } from "../../tools/local_resources.js";
-import { dailyNumber as serverDailyNumber, dailyDayKey } from "../../functions/_lib/daily.js";
+import { dailyNumber as serverDailyNumber, dailyDayKey, shownNo } from "../../functions/_lib/daily.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -178,7 +178,7 @@ server.listen(0, "127.0.0.1", async () => {
      the tile is allowed to show. */
   const truth = serverDailyNumber(Date.now());
   t("the tile shows the server's board, not the device's",
-    onTile === truth, `tile ${shown.trim() || "(empty)"}, server #${truth}`);
+    onTile !== null && onTile === shownNo(truth), `tile ${shown.trim() || "(empty)"}, server #${shownNo(truth)}`);
   /* AND THE DEVICE REALLY WAS ON ANOTHER BOARD. Without this the check above
      could pass because the two clocks happened to agree, which is a pass that
      proves nothing. Asserted, not noted. */

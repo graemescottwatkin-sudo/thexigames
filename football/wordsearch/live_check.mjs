@@ -26,7 +26,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 /* WHEN THIS GAME LAUNCHED, from the one place it is written. The ceiling on
    how many boards may be published is counted from it. */
-import { LAUNCHED } from "../../functions/_lib/games.js";
+import { LAUNCHED, firstBoardDay } from "../../functions/_lib/games.js";
 
 const LAUNCH_DAY = LAUNCHED.wordsearch;
 /* The server's own day, so this file never decides for itself what day it is. */
@@ -350,7 +350,7 @@ const firstAnswered = listed[0];
    The check failed for the seal working, which is the one rule on this page
    that must never stop working. Both states are named, and exactly one of them
    may hold, so a blank or broken index satisfies neither. */
-const ansSaysNew = /The game is new|no published boards|not yet/i.test(ansText);
+const ansSaysNew = /No board is that old yet|no published boards|not yet/i.test(ansText);
 t("it lists published boards", !!firstAnswered !== ansSaysNew,
   firstAnswered || (ansSaysNew ? "nothing past the seal yet, and the index says so"
                                : "no boards listed and no explanation given"));
@@ -364,7 +364,7 @@ t("it lists published boards", !!firstAnswered !== ansSaysNew,
    SQL itself is exercised: the offline suite stubs D1, so a bound dropped from
    the query would pass there and fail here. */
 {
-  const launch = LAUNCHED.wordsearch;
+  const launch = firstBoardDay("wordsearch");
   const ceiling = Math.floor(
     (Date.parse(new Date().toISOString().slice(0, 10) + "T00:00:00Z") -
      Date.parse(launch + "T00:00:00Z")) / 86400000) + 1;

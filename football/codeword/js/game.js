@@ -3,7 +3,7 @@
   /* THE BUILD, PAIRED WITH THE ?v= ON THIS FILE'S OWN SCRIPT TAG. A stale
      cached script is otherwise invisible: the page loads, the game runs, and
      it is yesterday's code. aligned_test asserts the two agree. */
-  var BUILD = "v001y";
+  var BUILD = "v001z";
   if (window.XIPlays && document.documentElement) {
     document.documentElement.setAttribute("data-build", BUILD);
   }
@@ -79,7 +79,7 @@ function boot(BOARD){
     var old = !!BOARD.today && !!BOARD_DAY && BOARD_DAY !== BOARD.today;
     if (window.XIBar) {
       XIBar.mount(document.getElementById("xiBar"));
-      XIBar.set({ name: "Codeword XI", no: BOARD.no, day: BOARD_DAY, old: old,
+      XIBar.set({ name: "Codeword XI", no: XINo.shown(BOARD.no), day: BOARD_DAY, old: old,
                   progress: "0/" + ((BOARD.slots || BOARD.words || []).length || 11), clock: "0'",
                   score: null, worth: null, subs: null });
     }
@@ -89,7 +89,7 @@ function boot(BOARD){
       XIChrome.permalink.aged("codeword", Math.round((Date.parse(BOARD.today) - Date.parse(BOARD_DAY)) / 864e5));
     }
     var tagEl = document.getElementById("tag");
-    if (tagEl) tagEl.innerHTML = "Codeword XI " + DOT + " board " + BOARD_NO;
+    if (tagEl) tagEl.innerHTML = "Codeword XI " + DOT + " board " + XINo.shown(BOARD.no);
   }
 
   var ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1084,12 +1084,12 @@ function boot(BOARD){
     var early = solvedNow < total;
     if (window.XIFullTime && XIFullTime.panel) {
       XIFullTime.panel(document.getElementById("ftPanel"), {
-        game: "codeword", name: "Codeword XI", no: BOARD_NO_N, date: BOARD_DAY ? XIFullTime.dayLabel(BOARD_DAY) : "",
+        game: "codeword", name: "Codeword XI", no: XINo.shown(BOARD_NO_N), date: BOARD_DAY ? XIFullTime.dayLabel(BOARD_DAY) : "",
         score: score, max: MAX, boxes: boxes,
         stats: solvedNow + " of " + total + " · Full time " + minuteText(m) + "' · " + words[res],
         gaveUp: early && over ? "Blew the whistle at " + minuteText(m) + "' · " + solvedNow + " of " + total : null,
         share: function () {
-          return "Codeword XI · No. " + BOARD_NO_N + " · " + score + "/" + MAX + (boxes ? "\n" + XIFullTime.squares(boxes) : "");
+          return "Codeword XI · No. " + XINo.shown(BOARD_NO_N) + " · " + score + "/" + MAX + (boxes ? "\n" + XIFullTime.squares(boxes) : "");
         },
         url: function () { return location.href.split("#")[0]; },
       });
@@ -1271,7 +1271,13 @@ function loadDaily(){
   var fromQuery = /[?&]no=([^&]*)/.exec(location.search);
   var raw = fromPath ? fromPath[1] : (fromQuery ? fromQuery[1] : null);
   if (raw !== null && !/^\d+$/.test(raw)) return Promise.reject(new Error("no such board"));
-  var q = raw === null ? "" : "?no=" + raw;
+  /* AND THE ADDRESS HOLDS THE NUMBER A PLAYER SEES, not the family's, since the
+     count restarted on 18 December 2026 (shared/xi-number.js). The endpoint
+     speaks the family's, so it is turned back here. "0" is in the address and
+     names nothing, so it is refused like any other unreadable value. */
+  var no = raw === null ? null : XINo.internal(raw);
+  if (raw !== null && no === null) return Promise.reject(new Error("no such board"));
+  var q = raw === null ? "" : "?no=" + no;
   return fetch(API + "daily" + q, {cache: "no-cache"}).then(function(r){
     if (!r.ok) throw new Error("no board");
     return r.json();

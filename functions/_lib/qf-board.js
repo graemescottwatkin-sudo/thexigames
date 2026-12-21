@@ -25,6 +25,12 @@
 import { dailyDayKey, dailyNoForDay } from "./daily.js";
 import { hasDB, getDaily, today } from "./qfdata.js";
 import { FOOTBALL, qfTable } from "./qf-sets.js";
+import { firstBoardDay } from "./games.js";
+
+/* THE OLDEST DAY A SET STILL OFFERS (games.js): the later of its launch and
+   the restart of 18 December 2026. Bound into every query below beside today,
+   so a board is bounded at both ends in the one place that reads the table. */
+const FROM = (set) => firstBoardDay((set || FOOTBALL).game) || "0000-01-01";
 
 /* The family number for a day, and the day for a family number. Thin on
    purpose — they exist so that nothing else in QuickFire is tempted to do the
@@ -47,7 +53,7 @@ export async function boardByFamilyNo(env, familyNo, now, set = FOOTBALL) {
   const day = dayOfBoardNo(familyNo);
   if (!day) return null;
   const cutoff = now || today();
-  if (day > String(cutoff)) return null;
+  if (day > String(cutoff) || day < FROM(set)) return null;
   return await getDaily(env, day, set);
 }
 
@@ -60,8 +66,8 @@ export async function boardByFamilyNo(env, familyNo, now, set = FOOTBALL) {
 export async function playableDay(env, day, set = FOOTBALL, todayKey = today()) {
   if (!hasDB(env) || !day) return false;
   const row = await env.DB.prepare(
-    "SELECT play_date FROM " + qfTable(set, "daily") + " WHERE play_date = ? AND status = 'published' AND play_date <= ?"
-  ).bind(String(day), String(todayKey)).first();
+    "SELECT play_date FROM " + qfTable(set, "daily") + " WHERE play_date = ? AND status = 'published' AND play_date <= ? AND play_date >= ?"
+  ).bind(String(day), String(todayKey), FROM(set)).first();
   return !!row;
 }
 
@@ -77,9 +83,9 @@ export async function playableDay(env, day, set = FOOTBALL, todayKey = today()) 
 export async function archive(env, limit = 400, set = FOOTBALL, todayKey = today()) {
   if (!hasDB(env)) return [];
   const { results } = await env.DB.prepare(
-    "SELECT play_date FROM " + qfTable(set, "daily") + " WHERE status = 'published' AND play_date <= ? " +
+    "SELECT play_date FROM " + qfTable(set, "daily") + " WHERE status = 'published' AND play_date <= ? AND play_date >= ? " +
     "ORDER BY play_date DESC LIMIT ?"
-  ).bind(String(todayKey), Math.max(1, Math.min(1000, Number(limit) || 400))).all();
+  ).bind(String(todayKey), FROM(set), Math.max(1, Math.min(1000, Number(limit) || 400))).all();
   return (results || []).map((r) => ({ day: r.play_date, no: boardNoOf(r.play_date) }));
 }
 
@@ -89,7 +95,7 @@ export async function archive(env, limit = 400, set = FOOTBALL, todayKey = today
 export async function lastPlayableDay(env, set = FOOTBALL, todayKey = today()) {
   if (!hasDB(env)) return null;
   const row = await env.DB.prepare(
-    "SELECT MAX(play_date) AS d FROM " + qfTable(set, "daily") + " WHERE status = 'published' AND play_date <= ?"
-  ).bind(String(todayKey)).first();
+    "SELECT MAX(play_date) AS d FROM " + qfTable(set, "daily") + " WHERE status = 'published' AND play_date <= ? AND play_date >= ?"
+  ).bind(String(todayKey), FROM(set)).first();
   return row && row.d ? String(row.d) : null;
 }

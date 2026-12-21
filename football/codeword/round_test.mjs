@@ -96,9 +96,9 @@ function board() {
     /* A FAMILY NUMBER AND A DAY, which is what the wire actually carries:
        /api/codeword/daily returns `no` as the FAMILY number (daily.js converts
        it) and `day` straight off the board. The two together are the whole
-       point of the replay fixture below — 21 is the family's, and a result
+       point of the replay fixture below — 112 is the family's, and a result
        recorded by /finish would carry 2, this game's own. */
-    no: 21, day: "2026-09-15", size, cells,
+    no: 112, day: "2026-09-15", size, cells,
     given: [{ n: CODE.K, letter: "K" }],
     slots: WORDS.map((w, i) => ({
       row: i, col: 0, dir: "a", len: w.length,   /* LOWERCASE: wordCells tests w.dir === "a" */
@@ -220,6 +220,7 @@ async function open(opts = {}) {
   } else {
     try { w.localStorage.removeItem("xicw.results"); } catch (e) {}
   }
+  w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
   w.eval(game);
   await settle(w);
   return { w, doc, srv, dom };
@@ -389,7 +390,7 @@ console.log("=== A board this device has finished kicks off as a replay ===");
      THE RECORD AND THE BOARD DISAGREE ABOUT NUMBERS ON PURPOSE.
      The seeded row carries `no: 2`, because that is what recordResult stores:
      the /finish response's `no`, which is cw_round.board_no, which is CODEWORD'S
-     OWN ordinal counted from its own epoch. The board in hand carries 21, the
+     OWN ordinal counted from its own epoch. The board in hand carries 112, the
      FAMILY number, because that is what daily.js puts on the wire. Nineteen
      apart, and the page compared them — so hasPlayedBoard returned false for
      every board that had ever been finished and the replay rule never fired
@@ -452,8 +453,8 @@ console.log("=== An archive permalink loads the board it names, not today ===");
   const { w, srv } = await open({ at });
   await tick(w, 8);
   const asked = srv.calls.find((c) => c.what === "daily");
-  t("opening that address asks for THAT board",
-    !!asked && String(asked.body.no) === "21",
+  t("opening that address asks for THAT board, by the family's number",
+    !!asked && String(asked.body.no) === "112",
     asked ? `asked no=${asked.body.no}` : "no daily request went out");
 
   /* The only route to today is no number in either place. */

@@ -18,7 +18,7 @@
 import { isAdmin } from "../_lib/auth.js";
 import { LAUNCHED, isListed } from "../_lib/games.js";
 import { dailyNumber, utcDay } from "../_lib/daily.js";
-import { PERMA_GAMES, THEME_OF, gamePath, ranOn } from "../_lib/permalink.js";
+import { PERMA_GAMES, THEME_OF, gamePath, ranOn, keyOfNo } from "../_lib/permalink.js";
 import { askedDay, purgePreviewRounds, PREVIEW_MAX_DAYS } from "../_lib/preview.js";
 import { SHARED_TAG } from "../_lib/site-page.js";
 import { canPrint, boardFingerprint } from "../_lib/board-print.js";
@@ -181,7 +181,7 @@ async function hub(env, url) {
     const facts = await Promise.all(days.map(async (d) => ({
       /* THE GAME'S OWN ANSWER to "is there a board that day", the one its
          archive and its permalinks ask -- a ring game always has one. */
-      has: await ranOn(env, g, dailyNumber(Date.parse(d + "T12:00:00Z"))),
+      has: await ranOn(env, g, keyOfNo(dailyNumber(Date.parse(d + "T12:00:00Z")))),
       print: printed ? await boardFingerprint(env, g, d) : null,
     })));
     const states = [];

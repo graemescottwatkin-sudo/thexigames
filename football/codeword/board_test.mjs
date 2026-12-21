@@ -147,8 +147,11 @@ console.log("\n=== Two numberings, and only one of them is an address ===");
      address; the size of the gap between them is not the property, and pinning
      it meant the suite had to be edited the moment the gap moved. */
   const { dailyDayKey } = await import("../../functions/_lib/daily.js");
-  const { LAUNCHED } = await import("../../functions/_lib/games.js");
-  const firstDay = LAUNCHED.codeword;
+  /* The oldest day the game still offers: its launch, or the restart of 18
+     December 2026 if later. A day before it is refused, so the queue here
+     starts on it. */
+  const { firstBoardDay } = await import("../../functions/_lib/games.js");
+  const firstDay = firstBoardDay("codeword");
   /* The family number that names Codeword's own board 1: walk forward until
      the family calendar lands on the day the queue starts. */
   let famOfBoard1 = 1;

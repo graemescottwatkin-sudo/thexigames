@@ -56,14 +56,17 @@ try { await import("node:sqlite"); } catch (e) { sqliteOk = false; }
 if (!JSDOM || !sqliteOk) { t("jsdom and node:sqlite are available", false, `jsdom ${!!JSDOM}, sqlite ${sqliteOk}`); done(); }
 
 const { quickfireEnv } = await import(pathToFileURL(path.join(ROOT, "tools", "lock_fixtures.mjs")).href);
-const { dailyNumber, dailyDayKey } = await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "daily.js")).href);
+const { dailyNumber, dailyDayKey, shownNo } = await import(pathToFileURL(path.join(ROOT, "functions", "_lib", "daily.js")).href);
 
 /* ONE READING OF THE CLOCK, handed to both sides. */
 const NOW = Date.now();
 const SERVER_DATE = new Date(NOW).toUTCString();
 const TODAY_NO = dailyNumber(NOW);
 const PAST_NO = TODAY_NO - 2;
-t("the fixture has a past board to open", PAST_NO >= 1, `today No. ${TODAY_NO}, past No. ${PAST_NO}`);
+/* What a player sees and what is in an address; the server is asked for the
+   family's number, PAST_NO (shared/xi-number.js). */
+const PAST = shownNo(PAST_NO);
+t("the fixture has a past board to open", PAST !== null, `today No. ${TODAY_NO}, past No. ${PAST_NO}`);
 const ENV = await quickfireEnv([0, 1, 2, 3].map((k) => dailyDayKey(TODAY_NO - k)).filter(Boolean));
 
 const asked = [];
@@ -133,12 +136,12 @@ const listed = (d) => { const s = ((d.getElementById("archiveList") || {}).textC
 
 console.log("A board's own address");
 {
-  const dom = await open(`/football/quickfire/daily/${PAST_NO}`);
+  const dom = await open(`/football/quickfire/daily/${PAST}`);
   const d = dom.window.document;
-  t(`/daily/${PAST_NO} asks the server for board ${PAST_NO}`, asked.includes(`?no=${PAST_NO}`), JSON.stringify(asked));
+  t(`/daily/${PAST} asks the server for board ${PAST_NO}`, asked.includes(`?no=${PAST_NO}`), JSON.stringify(asked));
   t("and says it is a board that has been, not today's",
     /has been/i.test(txt(d, "startKicker")) && !/today/i.test(txt(d, "startKicker")), txt(d, "startKicker"));
-  t(`and names it: No. ${PAST_NO}`, new RegExp(`No\\. ${PAST_NO}\\b`).test(txt(d, "startDate")), txt(d, "startDate"));
+  t(`and names it: No. ${PAST}`, new RegExp(`No\\. ${PAST}\\b`).test(txt(d, "startDate")), txt(d, "startDate"));
   /* The list of boards, from a board's own address: every link is a board's
      address, and none of them is /daily/daily/. */
   d.getElementById("showArchive").dispatchEvent(new dom.window.Event("click", { bubbles: true }));
@@ -159,15 +162,15 @@ console.log("\nThe front page");
   await until(() => listed(d));
   const hrefs = [...d.querySelectorAll("#archiveList a.archiveItem")].map((a) => new URL(a.href).pathname);
   t("and its list of boards links to each board's own address",
-    hrefs.length >= 3 && hrefs.every((h) => /^\/football\/quickfire\/daily\/\d+$/.test(h)) && hrefs.includes(`/football/quickfire/daily/${PAST_NO}`),
+    hrefs.length >= 3 && hrefs.every((h) => /^\/football\/quickfire\/daily\/\d+$/.test(h)) && hrefs.includes(`/football/quickfire/daily/${PAST}`),
     hrefs.join(" "));
   dom.window.close();
 }
 
 console.log("\nA fragment, as a challenge link carries it");
 {
-  const dom = await open(`/football/quickfire/#b=${PAST_NO}`);
-  t(`#b=${PAST_NO} still asks for board ${PAST_NO}`, asked.includes(`?no=${PAST_NO}`), JSON.stringify(asked));
+  const dom = await open(`/football/quickfire/#b=${PAST}`);
+  t(`#b=${PAST} still asks for board ${PAST_NO}`, asked.includes(`?no=${PAST_NO}`), JSON.stringify(asked));
   dom.window.close();
 }
 

@@ -18,6 +18,7 @@ import { dailyNumber, dailyDayKey } from "../../_lib/daily.js";
 import { loadBank, todayKey } from "../../_lib/bp-board.js";
 import { FREE_ARCHIVE_DAYS } from "../../_lib/archive.js";
 import { clockFor } from "../../_lib/preview.js";
+import { firstBoardDay } from "../../_lib/games.js";
 
 export async function onRequestGet(context) {
   const { env } = context;
@@ -34,7 +35,7 @@ export async function onRequestGet(context) {
      rather than from a position in this list — a game that started after the
      epoch has gaps, and a running index would quietly renumber them. */
   const days = Object.keys(schedule)
-    .filter((d) => d <= today)
+    .filter((d) => d <= today && d >= firstBoardDay("ballpark"))
     .sort()
     .reverse()
     .map((day) => ({ day, no: noForDay(day, todayNo, today), id: schedule[day] }))

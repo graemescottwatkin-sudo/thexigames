@@ -60,7 +60,7 @@ function board() {
     "Aston Villa", "Leeds United", "Southampton", "Fulham", "West Ham United", "Sunderland"];
   clubs.forEach((c, i) => doors.push({ slot: i + 1, club: c, leave: 2010 + i }));
   return {
-    id: "XIWA-20260915", date: "2026-09-15", no: 21, day: "2026-09-15",
+    id: "XIWA-20260915", date: "2026-09-15", no: 112, day: "2026-09-15",
     doors,
     /* ONE PER PLAYER, sorted, as the server sends them: eleven doors from six
        players. The stub carried eleven — one per door — which is what the
@@ -93,7 +93,7 @@ function server() {
         ["ALAN SHEARER", "ALANSHEARER"], ["MARTIN ØDEGAARD", "MARTINODEGAARD"]] }];
     }
     if (pathname === "/api/whoami/archive") {
-      return [200, { source: "d1", count: 1, boards: [{ day: "2026-09-15", no: 21 }] }];
+      return [200, { source: "d1", count: 1, boards: [{ day: "2026-09-15", no: 112 }] }];
     }
     if (pathname === "/api/whoami/play") {
       round.playId = "r1";
@@ -237,6 +237,7 @@ async function open(opts = {}) {
   w.__shared = [];
   Object.defineProperty(w.navigator, "share", { configurable: true,
     value: (o) => { w.__shared.push(o && o.text); return Promise.resolve(); } });
+  w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
   w.eval(fulltime);
   w.eval(config);
   w.eval(game);
@@ -263,7 +264,7 @@ console.log("=== The landing, and then the board ===");
   click(doc.getElementById("waToday"));
   await settle(w);
   t("choosing today shows the doors", visible(doc, "waGame") && visible(doc, "screenDoors"));
-  t("it names the board by its family number",
+  t("it names the board by the number a player sees, 21 for the family's 112",
     /No\. 21/.test(doc.getElementById("boardNo").textContent),
     doc.getElementById("boardNo").textContent);
   const doors = [...doc.querySelectorAll("#doors .door")];

@@ -30,6 +30,7 @@
  * MIN_ASSERTIONS is the second net under the completion marker: the marker
  * catches a crash, the floor catches a block that goes quiet without crashing.
  */
+import { shownNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 import { gamePath } from "../../functions/_lib/permalink.js";
 import CONFIG from "./js/config.js";
@@ -115,7 +116,7 @@ t("the board endpoint answers today's number and day",
     && today.json.isToday === true, today.text.slice(0, 120));
 const tomorrow = today.json ? await get("/api/lightning_fr/daily?no=" + (today.json.no + 1)) : { status: 0 };
 t("and tomorrow's board is no board", tomorrow.status === 404, String(tomorrow.status));
-const perma = today.json ? await get(PATH + "daily/" + today.json.no) : { status: 0 };
+const perma = today.json ? await get(PATH + "daily/" + shownNo(today.json.no)) : { status: 0 };
 t("today's board has its own address", perma.status === 200, String(perma.status));
 const archive = await get(PATH + "archive/");
 t("and the archive answers", archive.status === 200, String(archive.status));

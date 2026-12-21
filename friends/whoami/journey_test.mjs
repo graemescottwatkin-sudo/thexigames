@@ -301,6 +301,7 @@ async function open(opts = {}) {
   Object.defineProperty(w.navigator, "share", { configurable: true,
     value: (o) => { w.__shared.push(o && o.text); return Promise.resolve(); } });
 
+  w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
   w.eval(fulltime);
   w.eval(config);
   w.eval(game);

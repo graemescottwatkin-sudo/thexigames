@@ -20,7 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { clock, BOARDS, WORDS, freshEnv, call, ROUTES, ROOT, TODAY, YESTERDAY, LONG_AGO } from "./fixture.mjs";
-import { LAUNCHED } from "../../functions/_lib/games.js";
+import { firstBoardDay } from "../../functions/_lib/games.js";
 
 const DIR = path.join(ROOT, "friends", "wordsearch");
 const html = fs.readFileSync(path.join(DIR, "index.html"), "utf8");
@@ -54,6 +54,7 @@ async function open(env, opts = {}) {
       body: init && init.body ? JSON.parse(init.body) : undefined });
     return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body, text: async () => r.text };
   };
+  w.eval(fs.readFileSync("shared/xi-number.js", "utf8"));
   w.eval(scoring);
   w.eval(fulltime);
   w.eval(game);
@@ -244,7 +245,7 @@ console.log("\n=== The landing's lists ===");
   t("every board lists what the catalogue allows", rows.length === 3, rows.map((r) => r.getAttribute("data-id")).join(", "));
   await p.click(p.$("homePrevious"));
   const days = [...p.w.document.querySelectorAll("#archiveList .arch-row")];
-  const want = [LONG_AGO, YESTERDAY].filter((d) => d >= LAUNCHED.wordsearch_fr && d < TODAY);
+  const want = [LONG_AGO, YESTERDAY].filter((d) => d >= firstBoardDay("wordsearch_fr") && d < TODAY);
   t("previous dailies list the days since the launch and before today, or say the first day is today",
     days.length === want.length && days.every((d) => d.getAttribute("data-day") < TODAY) &&
       (want.length > 0 || /first day is today/.test(p.text(p.$("archiveList")))), want.length + " expected");

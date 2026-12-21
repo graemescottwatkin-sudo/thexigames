@@ -15,9 +15,10 @@
  * but the --expect one), and reviewed, not raised by reflex, when checks are
  * added.
  */
+import { shownNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 import { gamePath } from "../../functions/_lib/permalink.js";
-import { launchNumber } from "../../functions/_lib/games.js";
+import { firstBoard } from "../../functions/_lib/games.js";
 
 const BASE = "https://www.thexigames.com";
 const GAME = "scrambled_fr";
@@ -80,10 +81,10 @@ if (LISTING.listed) t("the shipped chrome names it on the Friends team sheet, wi
 console.log("\nThe board");
 const today = await get(join("/api/scrambled_fr/daily", CYPHER));
 const d = today.json || {};
-const first = launchNumber("scrambled_fr");
+const first = firstBoard("scrambled_fr");
 t("today's board answers", today.status === 200 && Number.isInteger(d.no), today.text.slice(0, 120));
 t("FROM D1, not the committed sample", d.source === "d1", String(d.source));
-t("the ring began on the launch day", d.first === first, `first ${d.first}, launch ${first}`);
+t("the oldest board on offer is No. 1", d.first === first, `first ${d.first}, expected ${first}`);
 t("a list of five, under its theme", d.layout === "list" && typeof d.title === "string" && d.title.length > 2 &&
   Array.isArray(d.slots) && d.slots.length === 5, `${d.title}, ${(d.slots || []).length}`);
 const cy = CYPHER === "?cy=1";
@@ -98,7 +99,7 @@ t("and it is not football's board for the same day", football.status === 200 && 
 const tomorrow = Number.isInteger(d.no) ? await get(join("/api/scrambled_fr/daily?no=" + (d.no + 1), CYPHER)) : { status: 0 };
 t("tomorrow is shut", tomorrow.status === 403, String(tomorrow.status));
 const before = Number.isInteger(first) ? await get("/api/scrambled_fr/daily?no=" + (first - 1)) : { status: 0 };
-t("and a number before the ring began is no board", before.status === 403 || before.status === 404, String(before.status));
+t("and a number before No. 1 is no board", before.status === 403 || before.status === 404, String(before.status));
 
 console.log("\nPlay");
 /* A WRONG NAME AGAINST A FRIENDS TOKEN: 200 with no solve proves the shared
@@ -107,7 +108,7 @@ console.log("\nPlay");
 const guess = d.token ? await get("/api/scrambled/guess", { method: "POST", body: JSON.stringify({ token: d.token, guess: "ZZZQX NOTANANSWER" }) }) : { status: 0 };
 t("the shared guess route judges a Friends token against the Friends boards",
   guess.status === 200 && !!guess.json && guess.json.solvedId === null, guess.text.slice(0, 100));
-const perma = Number.isInteger(d.no) ? await get(PATH + "daily/" + d.no) : { status: 0 };
+const perma = Number.isInteger(d.no) ? await get(PATH + "daily/" + shownNo(d.no)) : { status: 0 };
 t("today's board has its own address", perma.status === 200, String(perma.status));
 const archive = await get(PATH + "archive/");
 t("and the archive answers", archive.status === 200, String(archive.status));

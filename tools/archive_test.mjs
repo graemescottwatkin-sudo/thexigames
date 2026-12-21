@@ -23,14 +23,14 @@ import { onRequestGet as crosswordAnswers } from "../functions/football/crosswor
 import {
   PERMA_GAMES, boardKeys, permalinkPath, permalinkRoute, todayKeyFor, gamePath, gameDir,
 } from "../functions/_lib/permalink.js";
-import { dailyNoForDay, dailyDayKey, dailyNumber, ANSWERS_AFTER_DAYS, answersAvailable } from "../functions/_lib/daily.js";
+import { dailyNoForDay, dailyDayKey, dailyNumber, ANSWERS_AFTER_DAYS, answersAvailable, shownNo, internalNo, FIRST_NO } from "../functions/_lib/daily.js";
 /* LISTED, not launched. A game can be live with no public way to reach it
    — see UNLISTED in functions/_lib/games.js — and two of the rules in this
    file are about being FINDABLE rather than about the page being right. The
    page must be right either way, and that half is asserted for every game. */
 import { isListed } from "../functions/_lib/games.js";
 import { FREE_ARCHIVE_DAYS } from "../functions/_lib/archive.js";
-import { GAMES, BUILT, launchNumber, LAUNCHED, HAS_ANSWERS } from "../functions/_lib/games.js";
+import { GAMES, BUILT, launchNumber, firstBoard, LAUNCHED, HAS_ANSWERS } from "../functions/_lib/games.js";
 import fs from "node:fs";
 
 let pass = 0, fail = 0;
@@ -63,7 +63,7 @@ const HORIZON = 10;                       // days past today the fixture covers
 const ranFor = (game) => {
   const launch = LAUNCHED[game];
   if (!launch) return [];
-  const from = launchNumber(game);
+  const from = firstBoard(game);
   const days = [];
   /* EVERY OTHER DAY, so the calendar has HOLES in it — the case that separates
      "lists what exists" from "lists one to today", and the reason this fixture
@@ -79,7 +79,7 @@ const ranFor = (game) => {
 };
 /* The first board number at or after a game's launch that its fixture calendar
    does NOT hold — an address in range with nothing behind it. */
-const holeNo = (game) => launchNumber(game) + 1;
+const holeNo = (game) => firstBoard(game) + 1;
 const RAN = {
   ws_schedule: ranFor("wordsearch"),
   hl_schedule: ranFor("hilo"),
@@ -232,32 +232,22 @@ console.log("\nAnd what it must never carry");
      waits for the run to grow long enough to express one. */
   const wsLater = await boardKeys(env, "wordsearch", Date.now() + HORIZON * 86400000);
   t("a day a scheduled game did not run is not linked",
-    wsLater.length > 1 && !wsLater.includes(String(holeNo("wordsearch"))),
-    `#${holeNo("wordsearch")} not in [${wsLater.join(", ")}]`);
-  /* AND THE BOARDS BEFORE A GAME LAUNCHED. This named HiLo and the numbers 1
-     to 8, because HiLo launched on board 9 and those eight were days it had no
-     board at all. It is asked of EVERY game now, against each game's OWN
-     launch, which is the claim the name always made.
-     SAY PLAINLY WHAT IT CANNOT REFUSE TODAY. Since the reset of 18 September
-     2026 every game launches on board 1, so there is no board before any game
-     began and this cannot currently fail: sabotaging boardKeys'
-     `const from = launchNumber(game)` to a literal 1 changes nothing, because
-     for every game it already IS 1. That is a property of the calendar, not a
-     hole in the check, and it regains its teeth the day a game launches after
-     the epoch — the case it was written for. Said out loud rather than left to
-     be rediscovered, and deliberately NOT dressed up with a fixture that
-     pretends otherwise: a check that quietly proves nothing is worse than one
-     that admits it. */
-  const early = Object.keys(PERMA_GAMES).flatMap((g) => {
-    const from = launchNumber(g);
-    return from > 1
-      ? Array.from({ length: from - 1 }, (_, i) => [g, permalinkPath(g, String(i + 1))])
-      : [];
-  });
-  t("nor are the boards from before a scheduled game began",
-    early.every(([g, href]) => !pages[g].links.includes(href)),
-    early.length ? `${early.length} pre-launch address(es) checked`
-                 : "every game launched on board 1 — nothing before any to link");
+    wsLater.length > 1 && !wsLater.includes(String(shownNo(holeNo("wordsearch")))),
+    `#${shownNo(holeNo("wordsearch"))} not in [${wsLater.join(", ")}]`);
+  /* AND THE BOARDS BEFORE A GAME'S OLDEST. A game offers boards from its launch
+     or from the restart of 18 December 2026, whichever is later, and this asks
+     the POSITIVE half too: the oldest one is linked where the game has a board
+     that day, so a page that lost its whole list cannot pass. The days before
+     it are looked for by their DATE, because they have no number any more. */
+  const before = dailyDayKey(FIRST_NO - 1);
+  const spoken = ((k) => { const [y, m, d] = k.split("-"); return Number(d) + " " +
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+     "October", "November", "December"][Number(m) - 1] + " " + y; })(before);
+  t("no archive names a board from before the restart",
+    Object.keys(PERMA_GAMES).every((g) => !pages[g].html.includes(spoken)), spoken);
+  t("and every archive does link its oldest board",
+    Object.keys(PERMA_GAMES).every((g) => pages[g].links.includes(permalinkPath(g, String(shownNo(firstBoard(g)))))),
+    "#" + shownNo(FIRST_NO) + " and up");
   /* DERIVED, not written down — the fault chrome_test and sitemap_test both
      had on the same day. BUILT minus GAMES is exactly "built and not
      launched", so a new game cannot slip past by not being on a list. */
@@ -290,7 +280,7 @@ console.log("\nWhat it says about a board it cannot promise is free");
 function dayText(key) {
   const M = ["January", "February", "March", "April", "May", "June", "July",
              "August", "September", "October", "November", "December"];
-  const [y, m, d] = String(dailyDayKey(key)).split("-");
+  const [y, m, d] = String(dailyDayKey(internalNo(key))).split("-");
   return `${Number(d)} ${M[Number(m) - 1]} ${y}`;
 }
 
@@ -310,10 +300,10 @@ console.log("\nA game with no schedule to read promises nothing");
      has had — which is from its LAUNCH, not from board one. */
   const ring = await archiveRoute({ env: {} }, "scrambled");
   const ringHtml = await ring.text();
-  const want = Number(todayKeyFor("scrambled")) - launchNumber("scrambled") + 1;
+  const want = dailyNumber() - firstBoard("scrambled") + 1;
   t("a ring game still lists its boards without one",
     (ringHtml.match(/[/]daily[/]/g) || []).length === want,
-    (ringHtml.match(/[/]daily[/]/g) || []).length + " boards, launched #" + launchNumber("scrambled"));
+    (ringHtml.match(/[/]daily[/]/g) || []).length + " boards, from #" + shownNo(firstBoard("scrambled")));
 }
 
 console.log("\nThe archive starts where the game did");
@@ -322,11 +312,11 @@ console.log("\nThe archive starts where the game did");
      /football/vowels/daily/3 serves a board, so an archive counting from one
      looked complete while advertising nine days Vowels did not exist. */
   for (const game of Object.keys(PERMA_GAMES)) {
-    const from = launchNumber(game);
+    const from = shownNo(firstBoard(game));
     const lowest = pages[game].links.length
       ? Math.min(...pages[game].links.map((h) => Number(h.split("/").pop())))
       : null;
-    t(`${game}: nothing before #${from}, the board it launched on (${LAUNCHED[game]})`,
+    t(`${game}: nothing before #${from}, the oldest board it offers (launched ${LAUNCHED[game]})`,
       lowest === null || lowest >= from, `lowest listed #${lowest}`);
   }
 }
@@ -383,7 +373,7 @@ console.log("\nThe pages that link to it");
      turned CI red for a push that touched nothing here. */
   const sc = await (await scrambledAnswers({ env, params: { path: [] } })).text();
   const scToday = dailyNumber(Date.now());
-  const scLaunch = launchNumber("scrambled");
+  const scLaunch = firstBoard("scrambled");
   let scOpensAt = scLaunch;
   while (!answersAvailable(scLaunch, scOpensAt)) scOpensAt++;
   const scPublishing = answersAvailable(scLaunch, scToday);
@@ -395,7 +385,7 @@ console.log("\nThe pages that link to it");
     scPublishing
       ? /href="\/football\/scrambled\/answers\/\d+"/.test(sc) &&
         /href="\/football\/scrambled\/daily\/\d+"/.test(sc)
-      : sc.includes("The game is new"),
+      : sc.includes("No board is that old yet"),
     "");
   /* AND NOTHING BEFORE THE SEAL, WHICHEVER STATE IT IS IN — the half that
      matters, and the one the word search got wrong when it published 233 boards
@@ -413,14 +403,14 @@ console.log("\nThe pages that link to it");
      unconditionally, which held while the crossword had weeks of published
      boards behind it; on 18 September 2026 the family reset to day 1 and the
      seal is ANSWERS_AFTER_DAYS, so for its first week the honest page is the
-     empty one. The page already renders it — "The game is new" — the same
+     empty one. The page already renders it — "No board is that old yet" — the same
      empty state Scrambled's index has and tools/answers_test asserts.
      BOTH BRANCHES, and exactly one of them: loosening this to an `||` would
      let a blank page satisfy it. An index with no boards must still carry the
      way back to the archive; an index WITH boards must link them. A page that
      is neither, or somehow both, is the failure. */
   const cwLinked = /href="\/football\/crossword\/daily\/\d+"/.test(cw);
-  const cwEmpty = /The game is new/.test(cw);
+  const cwEmpty = /No board is that old yet/.test(cw);
   t("the crossword's own answers index does too",
     cwLinked !== cwEmpty && cw.includes('href="/football/crossword/archive/"'),
     cwLinked ? "lists its published boards" : "no board past the seal yet, and says so");

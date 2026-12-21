@@ -17,6 +17,7 @@ import { onRequestGet as boardGet } from "../../functions/api/hilo/board.js";
 import { onRequestPost as callPost } from "../../functions/api/hilo/call.js";
 import { onRequestGet as catalogGet } from "../../functions/api/hilo/catalog.js";
 import { onRequestGet as archiveGet } from "../../functions/api/hilo/archive.js";
+import { dailyDayKey, FIRST_NO } from "../../functions/_lib/daily.js";
 import { HL_SAMPLE_BOARDS, HL_SAMPLE_SCHEDULE } from "../../functions/_lib/hl-sample.js";
 import { todayKey, readableQuote } from "../../functions/_lib/hl-board.js";
 
@@ -28,6 +29,17 @@ const settle = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(
    two days; if today is neither, the suite pins the first by playing it as a
    past day — the handler's own rule — rather than failing on the date. */
 const today = todayKey();
+/* THE SAMPLE IS DATED FROM THE FAMILY'S FIRST DAY, and boards from before the
+   restart of 18 December 2026 are not offered. The handler reads this same
+   object, so its two boards are put on the first two days that are. */
+{
+  const from = Object.keys(HL_SAMPLE_SCHEDULE).sort();
+  from.forEach((d, i) => {
+    const to = dailyDayKey(FIRST_NO + i), id = HL_SAMPLE_SCHEDULE[d];
+    delete HL_SAMPLE_SCHEDULE[d];
+    HL_SAMPLE_SCHEDULE[to] = id;
+  });
+}
 const days = Object.keys(HL_SAMPLE_SCHEDULE).sort();
 const playDay = HL_SAMPLE_SCHEDULE[today] ? today : days[0];
 const board = HL_SAMPLE_BOARDS.find((b) => String(b.id) === HL_SAMPLE_SCHEDULE[playDay]);
@@ -79,7 +91,7 @@ window.scrollTo = () => {};
 const sharedTexts = [];
 Object.defineProperty(window.navigator, "share", { configurable: true,
   value: (o) => { sharedTexts.push(o && o.text); return Promise.resolve(); } });
-for (const f of ["shared/xi-plays.js", "shared/xi-fulltime.js", "football/hilo/js/scoring.js", "football/hilo/js/game.js"]) window.eval(fs.readFileSync(f, "utf8"));
+for (const f of ["shared/xi-number.js", "shared/xi-plays.js", "shared/xi-fulltime.js", "football/hilo/js/scoring.js", "football/hilo/js/game.js"]) window.eval(fs.readFileSync(f, "utf8"));
 const $ = (id) => doc.getElementById(id);
 const shown = (id) => !$(id).hidden;
 

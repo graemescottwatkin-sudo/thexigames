@@ -14,8 +14,7 @@ import { loadBoards, boardForNumber } from "../../../_lib/sc-board.js";
 import {
   answersIndex, answersBoard, publishedNumbers, sealed,
 } from "../../../_lib/answers-page.js";
-import { answersAvailable } from "../../../_lib/daily.js";
-import { dailyNumber } from "../../../_lib/daily.js";
+import { keyOfNo, noOfKey } from "../../../_lib/permalink.js";
 
 const NAME = "Scrambled XI";
 const GAME = "scrambled";
@@ -30,7 +29,7 @@ export async function onRequestGet({ env, params }) {
     return answersIndex({
       game: GAME, name: NAME,
       published: publishedNumbers(GAME).map((no) => ({
-        key: String(no), board: String(no), label: "Board #" + no + " — the eleven",
+        key: keyOfNo(no), board: keyOfNo(no), label: "Board #" + keyOfNo(no) + " — the eleven",
       })),
     });
   }
@@ -38,13 +37,16 @@ export async function onRequestGet({ env, params }) {
   /* ONE BOARD, AND THE SEAL IS ASKED FOR RATHER THAN ASSUMED. A malformed
      number, a future one and a sealed one all get the same refusal. */
   if (!/^[1-9][0-9]{0,5}$/.test(parts[0])) return sealed();
-  const no = Number(parts[0]);
+  /* THE ADDRESS HOLDS THE NUMBER A PLAYER SEES; the ring is asked with the
+     family's (shared/xi-number.js). */
+  const no = noOfKey(parts[0]);
   /* AND NOT A BOARD FROM BEFORE THE GAME LAUNCHED. The ring generates a board
      for any number, so boards 1 to 6 look exactly like boards this game once
      ran; it did not, and an answers page for one is a page about a day that
      never happened. publishedNumbers is the list and this is the same rule
      asked of one number. */
-  if (!publishedNumbers(GAME).includes(no)) return sealed();
+  const published = publishedNumbers(GAME);
+  if (!published.includes(no)) return sealed();
 
   const board = boardForNumber(no, boards);
   if (!board) return sealed();
@@ -54,13 +56,12 @@ export async function onRequestGet({ env, params }) {
     answer: s.display || s.name,
     note: null,
   }));
-  const today = dailyNumber();
   return answersBoard({
-    game: GAME, name: NAME, key: String(no),
-    heading: "Board #" + no,
+    game: GAME, name: NAME, key: keyOfNo(no),
+    heading: "Board #" + keyOfNo(no),
     sub: board.title,
     rows,
-    prev: no > 1 ? String(no - 1) : null,
-    next: answersAvailable(no + 1, today) ? String(no + 1) : null,
+    prev: published.includes(no - 1) ? keyOfNo(no - 1) : null,
+    next: published.includes(no + 1) ? keyOfNo(no + 1) : null,
   });
 }

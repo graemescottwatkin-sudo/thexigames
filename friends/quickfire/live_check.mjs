@@ -19,9 +19,10 @@
  * run's real count by the assertions that can legitimately skip (the --expect
  * one), and reviewed, not raised by reflex, when checks are added.
  */
+import { shownNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 import { gamePath } from "../../functions/_lib/permalink.js";
-import { LAUNCHED } from "../../functions/_lib/games.js";
+import { firstBoardDay } from "../../functions/_lib/games.js";
 
 const BASE = "https://www.thexigames.com";
 const GAME = "quickfire_fr";
@@ -88,10 +89,10 @@ const football = await get("/api/quickfire/daily");
 const fq = ((football.json && football.json.daily && football.json.daily.questions) || []).map((q) => q.clue);
 t("and it is not football's board for the same day", football.status === 200 && fq.length === 11 &&
   qs.slice(0, 11).every((q, i) => q.clue !== fq[i]), (qs[0] || {}).clue);
-const first = await get("/api/quickfire_fr/daily?date=" + LAUNCHED[GAME]);
-t("the calendar began on the launch day", first.status === 200 && first.json && first.json.day === LAUNCHED[GAME],
+const first = await get("/api/quickfire_fr/daily?date=" + firstBoardDay(GAME));
+t("the oldest board on offer is No. 1, 18 December 2026", first.status === 200 && first.json && first.json.day === firstBoardDay(GAME),
   `${first.status} ${first.json && first.json.day}`);
-const before = await get("/api/quickfire_fr/daily?date=2026-09-28");
+const before = await get("/api/quickfire_fr/daily?date=2026-12-17");
 t("and there is no board before it", before.status === 404, String(before.status));
 const tomorrow = Number.isInteger(d.no) ? await get("/api/quickfire_fr/daily?no=" + (d.no + 1)) : { status: 0 };
 t("tomorrow is shut", tomorrow.status === 404, String(tomorrow.status));
@@ -108,7 +109,7 @@ t("a pick that is not one of its options is refused, and nothing is scored",
 const cross = playId ? await post("/api/quickfire/next", { playId, idx: 1 }) : { status: 0 };
 t("and a Friends round does not exist on football's routes", cross.status === 400 && cross.json && cross.json.error === "no round",
   cross.text.slice(0, 80));
-const perma = Number.isInteger(d.no) ? await get(PATH + "daily/" + d.no) : { status: 0 };
+const perma = Number.isInteger(d.no) ? await get(PATH + "daily/" + shownNo(d.no)) : { status: 0 };
 t("today's board has its own address", perma.status === 200, String(perma.status));
 const archive = await get(PATH + "archive/");
 t("and the archive answers", archive.status === 200, String(archive.status));

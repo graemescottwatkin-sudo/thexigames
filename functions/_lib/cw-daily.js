@@ -19,7 +19,7 @@ import { makeToken } from "./db.js";
 import { dailyNumber, dailyDayKey, ANSWERS_AFTER_DAYS } from "./daily.js";
 import { mayOpenArchive, archiveRefusal, backForBoard, FREE_ARCHIVE_DAYS } from "./archive.js";
 import { crosswordOf } from "./cw-registry.js";
-import { launchNumber } from "./games.js";
+import { firstBoard } from "./games.js";
 import { clockFor } from "./preview.js";
 
 export async function dailyHandler(context, game) {
@@ -67,8 +67,10 @@ export async function dailyHandler(context, game) {
      written as 1 and nobody noticed. A crossword that launched later has no
      board below its launch number, and clamping such an ask down to 1 would
      hand back a board from before the game existed — or, with a bank indexed
-     from the launch, somebody else's board entirely. */
-  const first = launchNumber(game) || 1;
+     from the launch, somebody else's board entirely.
+     AND SINCE 18 DECEMBER 2026 NOT BEFORE THE RESTART EITHER: firstBoard is
+     the later of the launch and the day the shown count began again at #1. */
+  const first = firstBoard(game) || 1;
   const wanted = Number.isFinite(asked) && asked > 0 ? Math.floor(asked) : today;
   const no = Math.min(Math.max(first, wanted), today);
 

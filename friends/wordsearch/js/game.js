@@ -21,7 +21,7 @@
 (function () {
   "use strict";
 
-  var BUILD = "v001b";
+  var BUILD = "v001c";
   var GAME = "wordsearch_fr", NAME = "Wordsearch XI: Friends", API = "/api/wordsearch_fr/";
   var PAGE = "https://www.thexigames.com/friends/wordsearch/";
   window.WORDSEARCHXI_FR_BUILD = BUILD;
@@ -795,7 +795,7 @@
     var sn = secretName();
     if (sn) answers.push({ s: o.bonus ? "g" : "x", m: null, text: "Secret bonus: " + sn, points: "" });
     XIFullTime.panel($("ftPanel"), {
-      game: GAME, name: NAME, no: mode === "daily" && typeof serverNo === "number" ? serverNo : openNo,
+      game: GAME, name: NAME, no: XINo.shown(mode === "daily" && typeof serverNo === "number" ? serverNo : openNo),
       date: mode === "daily" && serverDay ? XIFullTime.dayLabel(serverDay) : (puzzle.theme || ""),
       score: o.score, max: S.MAX_SCORE, boxes: o.boxes, stats: stats, help: help,
       answers: answers,
@@ -1185,7 +1185,7 @@
     syncAccount();
     api("daily").then(function (r) {
       serverDay = r.day; serverNo = typeof r.no === "number" ? r.no : null; window.__daily = r.puzzle;
-      if (serverNo && $("homeDailyKicker")) $("homeDailyKicker").textContent = "TODAY · #" + serverNo;
+      if (serverNo && $("homeDailyKicker")) $("homeDailyKicker").textContent = "TODAY · #" + XINo.shown(serverNo);
       setDailyState(r.puzzle ? "" : "No board scheduled today — Other boards are open.");
       tryPermalink();
     }, function () { setDailyState("Could not reach the server — check your connection."); });

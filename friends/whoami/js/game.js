@@ -20,7 +20,7 @@
  * and a roster is a candidate list for the door.
  */
 var DECK_WORD = { main: 'Everyday', expert: 'Deep cut' };
-var BUILD = "v001s";
+var BUILD = "v001t";
 
 (function bootstrap() {
   'use strict';
@@ -44,7 +44,10 @@ var BUILD = "v001s";
      read only the hash, so it dealt today's board under "TODAY" (found in the
      app, 25 Sep 2026). */
   var permaNo = window.XIChrome && window.XIChrome.permalink ? window.XIChrome.permalink.read() : null;
-  var askedNo = (/[#&]b=(\d+)/.exec(hash) || [])[1] ||
+  /* The fragment holds the number a player sees, as an address does, and the
+     family's reader has already turned the path's back (shared/xi-number.js). */
+  var hashNo = XINo.internal((/[#&]b=(\d+)/.exec(hash) || [])[1]);
+  var askedNo = hashNo ||
     (/^[1-9][0-9]*$/.test(permaNo || "") ? permaNo : undefined);
   var url = "/api/whoami/whoami_fr/daily" + (askedNo ? "?no=" + encodeURIComponent(askedNo) : "");
 
@@ -850,7 +853,7 @@ function showDone() {
     var boxes = BOARD.doors.map(function (d, i) { var c = cards[i]; return { s: c ? (c.solved ? 'g' : 'r') : 'x' }; });
     if (window.XIFullTime && XIFullTime.panel) {
       XIFullTime.panel(el.ftPanel, {
-        game: 'whoami_fr', name: 'Who Am I XI: Friends', no: BOARD.no, date: XIFullTime.dayLabel(BOARD.day),
+        game: 'whoami_fr', name: 'Who Am I XI: Friends', no: XINo.shown(BOARD.no), date: XIFullTime.dayLabel(BOARD.day),
         kicker: 'That’s a wrap',
         score: score, max: max, boxes: boxes, help: help,
         stats: got === n ? 'All ' + n + ' got: +' + BONUS + ' bonus' : got + ' of ' + n + ' got',
@@ -859,7 +862,7 @@ function showDone() {
         }),
         /* THE SHARE NAMES NOBODY: the day in squares, not who they were. */
         share: function () {
-          return 'Who Am I XI: Friends · No. ' + BOARD.no + ' · ' + score + '/' + max +
+          return 'Who Am I XI: Friends · No. ' + XINo.shown(BOARD.no) + ' · ' + score + '/' + max +
             String.fromCharCode(10) + XIFullTime.squares(boxes);
         },
         url: function () { return location.href.split('#')[0]; },
@@ -1062,17 +1065,17 @@ function playsProgress() {
 
   /* ---------------------------------------------------------------- boot */
 
-  el.boardNo.textContent = 'No. ' + BOARD.no;
+  el.boardNo.textContent = 'No. ' + XINo.shown(BOARD.no);
   el.boardDate.textContent = formatDate(BOARD.day);
   /* THE FAMILY'S TOP BAR, named with this board: its number, its day, and
      whether the server says it is today's. */
   if (window.XIBar) {
     XIBar.mount(document.getElementById('xiBar'));
-    XIBar.set({ name: "Who Am I XI: Friends", no: BOARD.no, day: BOARD.day, old: !DATA.isToday,
+    XIBar.set({ name: "Who Am I XI: Friends", no: XINo.shown(BOARD.no), day: BOARD.day, old: !DATA.isToday,
                 progress: null, clock: "0'", score: null, worth: null, subs: null });
   }
   el.waTodayKicker.textContent =
-    DATA.isToday ? 'TODAY · #' + BOARD.no : 'BOARD #' + BOARD.no;
+    DATA.isToday ? 'TODAY · #' + XINo.shown(BOARD.no) : 'BOARD #' + XINo.shown(BOARD.no);
   /* And the card's title with it: "Today's eleven" over board 4 was the kicker
      fixed and the line under it not (found in the app, 25 Sep 2026). The
      title is the theme's own words ("eleven", "three"), so only the day goes. */
@@ -1086,7 +1089,7 @@ function playsProgress() {
      board it is not — that board is somewhere in the middle — so the card keeps
      its written line rather than being told a number that would be wrong. */
   if (DATA.isToday && Number(BOARD.no) > 0) {
-    el.waPastCount.textContent = 'All ' + BOARD.no + ' boards so far';
+    el.waPastCount.textContent = 'All ' + XINo.shown(BOARD.no) + ' boards so far';
   }
 
   /* The tab row came off the game page on 27 Sep 2026 (the owner: the same

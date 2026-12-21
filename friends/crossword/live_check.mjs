@@ -1,3 +1,4 @@
+import { shownNo, internalNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 /* friends/crossword/live_check.mjs — Crossword XI: Friends, proved against
  * production.
@@ -220,21 +221,21 @@ if (d) {
      nothing served until 1006eb8: there was no functions/friends/ directory, so
      every board address 404'd while the data said the game had permanent ones.
      A link somebody has been given must work. */
-  const perma = await get(`/friends/crossword/daily/${d.today}`);
+  const perma = await get(`/friends/crossword/daily/${shownNo(d.today)}`);
   t("a board permalink resolves",
-    perma.status === 200, `daily/${d.today} -> ${perma.status}`);
+    perma.status === 200, `daily/${shownNo(d.today)} -> ${perma.status}`);
 
   if (links.length) {
     const highest = Math.max(...links);
-    t("and never a board beyond today", highest <= d.today, `highest ${highest}, today ${d.today}`);
+    t("and never a board beyond today", highest <= shownNo(d.today), `highest ${highest}, today ${shownNo(d.today)}`);
 
-    const one = await get(`/api/crossword_fr/daily?no=${highest}`, {
+    const one = await get(`/api/crossword_fr/daily?no=${internalNo(highest)}`, {
       headers: { accept: "application/json", "X-XI-Games": "1" },
     });
     const ob = one.status === 200 ? await one.json() : null;
     t("and the highest one it advertises actually serves a board",
       one.status === 200 && !!(ob && ob.board),
-      `?no=${highest} -> ${one.status}`);
+      `#${highest} -> ${one.status}`);
   }
 
   t("tomorrow is refused, because opening it gives the board away",

@@ -11,7 +11,9 @@
  * Released boards cache hard, because a published answer never changes.
  */
 import { getDailyPuzzle } from "../../../_lib/db.js";
-import { dailyNumber, answersAvailable, ANSWERS_AFTER_DAYS } from "../../../_lib/daily.js";
+import { ANSWERS_AFTER_DAYS } from "../../../_lib/daily.js";
+import { publishedNumbers } from "../../../_lib/answers-page.js";
+import { keyOfNo, noOfKey } from "../../../_lib/permalink.js";
 import { sitePage, esc } from "../../../_lib/site-page.js";
 
 /* What is this page's own: the clue and its answer, the show-all control and
@@ -51,10 +53,15 @@ const html = (markup, cacheable, status = 200) =>
   });
 
 export async function onRequestGet({ params, env }) {
-  const no = parseInt(params.no, 10);
-  const today = dailyNumber();
+  /* TWO NUMBERS FOR ONE BOARD (shared/xi-number.js): `no` is what a player
+     sees, which is what the address and every word on this page say, and
+     `familyNo` is the family's, which is what the bank is asked with. */
+  const familyNo = noOfKey(parseInt(params.no, 10));
+  const no = keyOfNo(familyNo);
+  const published = publishedNumbers("crossword");
+  const isOut = (n) => published.includes(n);
 
-  if (!answersAvailable(no, today)) {
+  if (!isOut(familyNo)) {
     /* Nothing about the board — not its clues, not whether it exists. The
        page says only what the rule is. */
     return html(shell(
@@ -69,7 +76,7 @@ fresh archive stays worth playing.</p>
       false), false, 404);
   }
 
-  const stored = await getDailyPuzzle(env, no);
+  const stored = await getDailyPuzzle(env, familyNo);
   if (!stored || !stored.puzzle) {
     return html(shell("Board not found \u00b7 Crossword XI",
       "No board with that number.",
@@ -111,8 +118,8 @@ ${down.length ? `<p class="dir">Down</p><ol>${down.map(item).join("")}</ol>` : "
      indexes, whatever its robots tag says. -->
 <a class="cta ghost" href="/football/crossword/daily/${no}">Play board #${no}</a>
 <nav>
-${answersAvailable(no - 1, today) ? `<a href="/football/crossword/answers/${no - 1}">Board #${no - 1}</a>` : ""}
-${answersAvailable(no + 1, today) ? `<a href="/football/crossword/answers/${no + 1}">Board #${no + 1}</a>` : ""}
+${isOut(familyNo - 1) ? `<a href="/football/crossword/answers/${keyOfNo(familyNo - 1)}">Board #${keyOfNo(familyNo - 1)}</a>` : ""}
+${isOut(familyNo + 1) ? `<a href="/football/crossword/answers/${keyOfNo(familyNo + 1)}">Board #${keyOfNo(familyNo + 1)}</a>` : ""}
 <a href="/football/crossword/answers/">All published answers</a>
 </nav>`;
 

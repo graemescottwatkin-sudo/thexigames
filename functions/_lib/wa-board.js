@@ -21,7 +21,7 @@ import { dailyDayKey, dailyNoForDay } from "./daily.js";
 /* WHEN THIS GAME LAUNCHED, from the one place it is written. Every query below
    is bounded at BOTH ends by it: `<= today` alone let three boards from before
    day one stay listed and playable. */
-import { LAUNCHED } from "./games.js";
+import { firstBoardDay } from "./games.js";
 import { whoamiOf, LEGACY_GAME } from "./wa-registry.js";
 import { hasDB, today } from "./wadata.js";
 
@@ -43,7 +43,7 @@ const BOARDS = (game) => {
 };
 const FROM = (game) => {
   const w = of_(game);
-  return (w && LAUNCHED[w.id]) || "0000-01-01";
+  return (w && firstBoardDay(w.id)) || "0000-01-01";
 };
 
 export function boardNoOf(day) {
@@ -61,7 +61,7 @@ export async function boardByFamilyNo(env, familyNo, now, game) {
   if (!of_(game) || !hasDB(env) || !Number.isInteger(familyNo) || familyNo < 1) return null;
   const day = dayOfBoardNo(familyNo);
   if (!day) return null;
-  if (day > String(now || today())) return null;
+  if (day > String(now || today()) || day < FROM(game)) return null;
   /* THE GAME'S OWN READER: football resolves a board through wadata.getBoard
      and Friends through frwa-data.getBoard. Both answer the same question and
      neither knows the other exists. */

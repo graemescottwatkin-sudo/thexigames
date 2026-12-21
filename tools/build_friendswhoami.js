@@ -43,7 +43,7 @@ const SRC = "football/whoami";
 const OUT = "friends/whoami";
 
 /* THE TAG LIVES HERE, written into every generated file. Bump, regenerate. */
-const TAG = "v001s";
+const TAG = "v001t";
 
 const NAME = "Who Am I XI: Friends";
 /* THREE, NOT ELEVEN. This said eleven -- copied from football's shape before
@@ -838,7 +838,7 @@ function script() {
     var max = MAX_SCORE || 10, score = r && typeof r.score === 'number' ? r.score : 0;
     if (window.XIFullTime && XIFullTime.panel) {
       XIFullTime.panel(el.ftPanel, {
-        game: 'whoami_fr', name: 'Who Am I XI: Friends', no: BOARD.no, date: XIFullTime.dayLabel(BOARD.day),
+        game: 'whoami_fr', name: 'Who Am I XI: Friends', no: XINo.shown(BOARD.no), date: XIFullTime.dayLabel(BOARD.day),
         /* "That's a wrap" rather than "Full time": the deck is a television
            show, and full time is a football whistle in a game with no clock. */
         kicker: 'That\u2019s a wrap',
@@ -855,7 +855,7 @@ function script() {
           for (var i = 1; i <= total; i++) {
             bar += i > used ? '\u2B1C' : (solved && i === used ? '\uD83D\uDFE9' : '\uD83D\uDFE8');
           }
-          return 'Who Am I XI: Friends \u00B7 No. ' + BOARD.no + ' \u00B7 ' + score + '/' + max + '\\n' + bar +
+          return 'Who Am I XI: Friends \u00B7 No. ' + XINo.shown(BOARD.no) + ' \u00B7 ' + score + '/' + max + '\\n' + bar +
             (solved ? '  got them' : '  no luck');
         },
         url: function () { return location.href.split('#')[0]; },
@@ -1279,7 +1279,7 @@ var BUILD = `, "the deck words");
     var boxes = BOARD.doors.map(function (d, i) { var c = cards[i]; return { s: c ? (c.solved ? 'g' : 'r') : 'x' }; });
     if (window.XIFullTime && XIFullTime.panel) {
       XIFullTime.panel(el.ftPanel, {
-        game: 'whoami_fr', name: 'Who Am I XI: Friends', no: BOARD.no, date: XIFullTime.dayLabel(BOARD.day),
+        game: 'whoami_fr', name: 'Who Am I XI: Friends', no: XINo.shown(BOARD.no), date: XIFullTime.dayLabel(BOARD.day),
         kicker: 'That’s a wrap',
         score: score, max: max, boxes: boxes, help: help,
         stats: got === n ? 'All ' + n + ' got: +' + BONUS + ' bonus' : got + ' of ' + n + ' got',
@@ -1288,7 +1288,7 @@ var BUILD = `, "the deck words");
         }),
         /* THE SHARE NAMES NOBODY: the day in squares, not who they were. */
         share: function () {
-          return 'Who Am I XI: Friends · No. ' + BOARD.no + ' · ' + score + '/' + max +
+          return 'Who Am I XI: Friends · No. ' + XINo.shown(BOARD.no) + ' · ' + score + '/' + max +
             String.fromCharCode(10) + XIFullTime.squares(boxes);
         },
         url: function () { return location.href.split('#')[0]; },

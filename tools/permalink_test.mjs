@@ -16,7 +16,7 @@ import { gameDir } from "../functions/_lib/permalink.js";
 import fs from "node:fs";
 import { PERMA_GAMES, todayKeyFor, validKey, keyForOldDate, permalinkPath, permalinkRoute, gamePath }
   from "../functions/_lib/permalink.js";
-import { dailyDayKey } from "../functions/_lib/daily.js";
+import { dailyDayKey, internalNo, FIRST_NO } from "../functions/_lib/daily.js";
 
 let pass = 0, fail = 0;
 function t(name, ok, note) {
@@ -37,12 +37,15 @@ const GAMES = Object.keys(PERMA_GAMES);
    yesterday, board 5 and board 7 all have to exist and be in the past — and
    nothing above nine is required by anything here. */
 const TODAY_NO = 9;
-const NOW = Date.parse(dailyDayKey(TODAY_NO) + "T10:00:00Z");
-const DAY_TODAY = dailyDayKey(TODAY_NO);
+/* THESE ARE THE NUMBERS IN AN ADDRESS, counted from the restart of 18 December
+   2026 (shared/xi-number.js). dayOf() is the day one of them fell on; the
+   family's own number for it is 91 higher and appears nowhere in a URL. */
+const dayOf = (shown) => dailyDayKey(internalNo(shown));
+const NOW = Date.parse(dayOf(TODAY_NO) + "T10:00:00Z");
+const DAY_TODAY = dayOf(TODAY_NO);
 /* The day before day one: the case "a day before the family existed is not
    bent to board one" needs a real date that precedes the epoch. */
-const DAY_BEFORE_ONE = new Date(Date.parse(dailyDayKey(1) + "T00:00:00Z") - 86400000)
-  .toISOString().slice(0, 10);
+const DAY_BEFORE_ONE = dailyDayKey(FIRST_NO - 1);
 /* THE EXPECTED TITLE IS BUILT HERE, NOT ASKED OF THE CODE. First attempt read
    it from keyLabel() — the very function that renders it — which made the
    check a tautology: sabotaging dayLabel to print the wrong day, and again to
@@ -57,7 +60,7 @@ const DAY_BEFORE_ONE = new Date(Date.parse(dailyDayKey(1) + "T00:00:00Z") - 8640
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
                 "August", "September", "October", "November", "December"];
 const labelFor = (no) => {
-  const [y, m, d] = dailyDayKey(no).split("-");
+  const [y, m, d] = dayOf(no).split("-");
   return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`;
 };
 const LABEL_5 = labelFor(5);
@@ -230,7 +233,7 @@ console.log("\nThe future is refused, and so is nonsense");
        one, and not for the two that did. It resolves through keyForOldDate and
        a 301, and nowhere else, because two ways in is two addresses. */
     t(`${game}: and a date is not a key, for any game now`,
-      validKey(game, dailyDayKey(7), NOW) === null);
+      validKey(game, dayOf(7), NOW) === null);
   }
   t("zero and negative are not board numbers",
     validKey("crossword", "0", NOW) === null && validKey("crossword", "-1", NOW) === null);
@@ -244,6 +247,21 @@ console.log("\nThe future is refused, and so is nonsense");
  * September 2026. The project's law is that old paths 301 and always will —
  * /crossword/daily/5 is somebody's link — so these do too, onto the number
  * that day is now called. */
+console.log("\nNo. 1 is 18 December 2026, and an old number is not bent to it");
+{
+  /* THE OWNER'S WORDS, 18 December 2026: "Today Friday is start day", "I want
+     to start at #1". The one place this suite states the date by hand. */
+  t("No. 1 is 18 December 2026", dayOf(1) === "2026-12-18", dayOf(1));
+  const one = await call("crossword", "1");
+  t("/daily/1 is that board's own address",
+    one.status === 200 && (await one.text()).includes("<title>18 December 2026 · Crossword XI</title>"), String(one.status));
+  /* Family number 94 was /daily/94 until the restart. It is a number no board
+     has reached now, so it is refused until one does. */
+  t("a number from before the restart opens nothing until the count reaches it",
+    (await call("crossword", "94")).status === 404);
+  t("and a date from before it opens nothing", keyForOldDate(DAY_BEFORE_ONE, NOW) === null, DAY_BEFORE_ONE);
+}
+
 console.log("\nThe date form a link was posted with still lands");
 {
   /* 3 September 2026 is board 9: the epoch is 26 August and the count starts

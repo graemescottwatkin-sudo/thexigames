@@ -27,7 +27,7 @@
 import { dailyNumber, answersAvailable, ANSWERS_AFTER_DAYS, dailyDayKey } from "./daily.js";
 import { sitePage, htmlResponse } from "./site-page.js";
 import { gamePath, permalinkPath } from "./permalink.js";
-import { launchNumber } from "./games.js";
+import { firstBoard } from "./games.js";
 
 const esc = (s) => String(s == null ? "" : s)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -78,7 +78,7 @@ Newer boards stay sealed so the archive is worth playing.</p>
 <a class="cta ghost" href="${esc(gamePath(game))}archive/">Every board</a>`
     : `<h1>${esc(name)} — answers</h1>
 <p class="sub">Answers appear here once a board is more than ${ANSWERS_AFTER_DAYS} days old.
-The game is new — the first will arrive shortly.</p>
+No board is that old yet — the first will arrive shortly.</p>
 <a class="cta" href="${esc(gamePath(game))}">Play today's board</a>
 <a class="cta ghost" href="${esc(gamePath(game))}archive/">Every board</a>`;
 
@@ -129,7 +129,10 @@ ${nav ? `<p class="sub">${nav}</p>` : ""}
 
 /* ---- which boards are published ----------------------------------------- */
 
-/* FOR A GAME COUNTED IN BOARD NUMBERS. Every number from the game's LAUNCH up
+/* THESE ARE THE FAMILY'S NUMBERS, not the ones in an address: a caller asks
+   its bank with them, and puts keyOfNo() of one in a link or a heading.
+
+   FOR A GAME COUNTED IN BOARD NUMBERS. Every number from the game's LAUNCH up
    to the newest that has aged past the window — asked of answersAvailable
    rather than computed here, so the seal has one definition.
  *
@@ -142,7 +145,7 @@ ${nav ? `<p class="sub">${nav}</p>` : ""}
  * when this is asked. */
 export function publishedNumbers(game, now = Date.now()) {
   const today = dailyNumber(now);
-  const from = launchNumber(game);
+  const from = firstBoard(game);
   if (!from) return [];
   const out = [];
   for (let no = today; no >= from; no--) if (answersAvailable(no, today)) out.push(no);
@@ -156,7 +159,7 @@ export function publishedNumbers(game, now = Date.now()) {
    it ran, whichever way the board is addressed. */
 export function dayIsPublished(game, day, now = Date.now()) {
   const today = dailyNumber(now);
-  const from = launchNumber(game);
+  const from = firstBoard(game);
   if (!from) return false;
   for (let no = from; no <= today; no++) {
     if (dailyDayKey(no) === String(day)) return answersAvailable(no, today);

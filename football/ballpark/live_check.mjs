@@ -1,3 +1,4 @@
+import { firstBoardDay } from "../../functions/_lib/games.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 /* football/ballpark/live_check.mjs — Ballpark XI, proved against production.
  *
@@ -137,12 +138,11 @@ if (arch.json && (arch.json.days || arch.json.boards || []).length) {
     const today = new Date().toISOString().slice(0, 10);
     return rows.every((x) => String(x.day || x) <= today);
   })(), `${rows.length} listed`);
-  /* IT OPENS WITH TWENTY-ONE DAYS IN IT, because LAUNCHED is the day this game
-     began serving rather than the day it took a shirt. Derived rather than
-     pinned: the archive may not list more days than the game has had. */
-  t("and it lists no more days than the game has existed", (() => {
+  /* DERIVED, NOT PINNED: the archive may not list more days than there have
+     been since its oldest board on offer, which is No. 1, 18 December 2026. */
+  t("and it lists no more days than there have been since No. 1", (() => {
     const since = Math.floor(
-      (Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse("2026-08-26")) / 86400000) + 1;
+      (Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(firstBoardDay("ballpark"))) / 86400000) + 1;
     return rows.length <= since;
   })(), `${rows.length} listed`);
 } else {

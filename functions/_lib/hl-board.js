@@ -20,7 +20,7 @@
  * in every payload so a live check can refuse a run that quietly fell back.
  */
 import { HL_SAMPLE_BOARDS, HL_SAMPLE_SCHEDULE } from "./hl-sample.js";
-import { LAUNCHED } from "./games.js";
+import { firstBoardDay } from "./games.js";
 import { utcDay } from "./daily.js";
 import { keptBank } from "./bank-cache.js";
 
@@ -341,7 +341,7 @@ export function archive(bank, now) {
      answers for boards nobody had played. A re-import that reaches further
      back would do it to HiLo, and the reader would be as wrong as the word
      search's was. One fact, asked. */
-  const from = LAUNCHED.hilo || "0000-01-01";
+  const from = firstBoardDay("hilo") || "0000-01-01";
   return Object.keys(s).filter((d) => d < today && d >= from).sort().reverse().map((day) => {
     const b = boardById(bank, s[day]);
     return { day, id: String(s[day]), category: b ? b.category : null, subtitle: b ? b.subtitle : null };

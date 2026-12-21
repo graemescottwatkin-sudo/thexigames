@@ -18,6 +18,7 @@
  * a game with a live API is a game that can leak before anybody has heard of
  * it, and the sitemap and the hub are where that would show.
  */
+import { shownNo } from "../../functions/_lib/daily.js";
 import { liveListing } from "../../tools/live_listing.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -185,7 +186,7 @@ console.log("\nAnd Grid XI is launched");
   const hub = await (await fetch(HUB + "/")).text();
   t(LISTING.listed ? "the front door names it, now that it is out" : "it is unlisted, so the front door does not name it",
     (hub.indexOf("Grid XI") > -1) === LISTING.listed && hub.length > 500);
-  const no = daily && daily.no ? daily.no : 1;
+  const no = daily && daily.no ? shownNo(daily.no) : 1;
   const perma = await fetch(SITE + "/daily/" + no, { redirect: "manual" });
   t("and today's board has a permanent address", perma.status === 200,
     "/daily/" + no + " -> " + perma.status);

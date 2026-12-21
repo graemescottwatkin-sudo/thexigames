@@ -8,9 +8,9 @@
 import { indexPage, treeRoute, themeRoute, clubPath } from "../../functions/_lib/hl-pages.js";
 import { HL_SAMPLE_BOARDS } from "../../functions/_lib/hl-sample.js";
 import { clubOf, clubSlug, familyOf, loadBank, themeCatalog, archive } from "../../functions/_lib/hl-board.js";
-import { permalinkPath, keyLabel } from "../../functions/_lib/permalink.js";
+import { permalinkPath, keyLabel, keyOfNo } from "../../functions/_lib/permalink.js";
 import { dailyNoForDay, dailyDayKey } from "../../functions/_lib/daily.js";
-import { launchNumber } from "../../functions/_lib/games.js";
+import { firstBoard } from "../../functions/_lib/games.js";
 
 let pass = 0, fail = 0;
 const t = (n, ok, d) => { ok ? pass++ : fail++; console.log(`${ok ? "  ok  " : "FAIL  "}${n}${d ? "  — " + d : ""}`); };
@@ -227,7 +227,8 @@ console.log("\n=== The themes: what a daily board ranks ===");
      arithmetic, so the fixture re-dates itself with the game. The shape is
      unchanged and deliberate: boards on either side of "today", a board whose
      day has not come, and a category nothing recognises. */
-  const D = (n) => dailyDayKey(launchNumber("hilo") + n);
+  /* Its first day ON OFFER: the launch, or the restart of 18 December 2026. */
+  const D = (n) => dailyDayKey(firstBoard("hilo") + n);
   const NOW = Date.parse(D(11) + "T09:00:00Z");
   const mk = (id, category, subtitle) => ({ ...club, id, category, subtitle });
   const bank = [
@@ -303,13 +304,13 @@ console.log("\n=== The themes: what a daily board ranks ===");
      oldest thing on it. */
   t("every board links to the address it already had, newest first",
     hrefs.join(",") === [D(7), D(2)]
-      .map((d) => permalinkPath("hilo", dailyNoForDay(d))).join(","),
+      .map((d) => permalinkPath("hilo", keyOfNo(dailyNoForDay(d)))).join(","),
     hrefs.join(" "));
   t("and that address is a board number, not a date",
     hrefs.every((h) => /\/daily\/\d+$/.test(h)), hrefs.join(" "));
   t("the page says when the board ran",
-    html.includes(keyLabel("hilo", dailyNoForDay(D(2)))),
-    keyLabel("hilo", dailyNoForDay(D(2))));
+    html.includes(keyLabel("hilo", keyOfNo(dailyNoForDay(D(2))))),
+    keyLabel("hilo", keyOfNo(dailyNoForDay(D(2)))));
   t("the rule behind the theme is stated on the page",
     /Players ranked by a career figure/.test(html));
 

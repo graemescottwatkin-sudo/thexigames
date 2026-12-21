@@ -12,6 +12,7 @@
  * before the scripts are evaluated and moved forward by hand; nothing else is
  * stubbed, and the real endpoint answers the real request.
  */
+import { FIRST_NO, shownNo } from "../../functions/_lib/daily.js";
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { onRequestGet as dailyGet } from "../../functions/api/scrambled/daily.js";
@@ -28,6 +29,14 @@ const settle = async (n = 8) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
+/* THE RING'S FIRST BOARD, AT AN ADDRESS THE SITE STILL HAS. This was ?no=1;
+   an address counts from the restart of 18 December 2026 (shared/xi-number.js)
+   and boards from before it are not served, so the oldest number on offer that
+   lands on the ring's first board is walked to. FAMILY_NO is what the server
+   and a save speak, PAGE_NO is what an address carries. */
+let FAMILY_NO = FIRST_NO;
+while ((FAMILY_NO - 1) % SC_BOARDS.length !== 0) FAMILY_NO++;
+const PAGE_NO = shownNo(FAMILY_NO);
 const ORIGIN = "http://localhost";
 let calls = [];
 const ROUTES = {
@@ -43,7 +52,7 @@ async function routedFetch(input, init) {
 }
 
 const dom = new JSDOM(fs.readFileSync("football/scrambled/index.html", "utf8"), {
-  url: ORIGIN + "/football/scrambled/?no=1",
+  url: ORIGIN + "/football/scrambled/?no=" + PAGE_NO,
   runScripts: "outside-only",
   pretendToBeVisual: true,
 });
@@ -57,7 +66,7 @@ window.Response = Response;
 let NOW = 1750000000000;
 window.Date.now = () => NOW;
 
-for (const f of ["football/scrambled/js/config.js", "football/scrambled/js/scoring.js", "football/scrambled/js/game.js"]) {
+for (const f of ["shared/xi-number.js", "football/scrambled/js/config.js", "football/scrambled/js/scoring.js", "football/scrambled/js/game.js"]) {
   window.eval(fs.readFileSync(f, "utf8"));
 }
 const $ = (id) => doc.getElementById(id);

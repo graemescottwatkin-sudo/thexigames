@@ -15,7 +15,7 @@
 /* Released games only. An id here is a value that can reach the database, so
    an unreleased game must not appear — the same rule the hub and live_check
    already keep about naming unbuilt games. */
-import { dailyKey, dailyDayKey, dailyNoForDay } from "./daily.js";
+import { dailyKey, dailyDayKey, dailyNoForDay, FIRST_NO } from "./daily.js";
 
 /* crossword_fr is the Friends crossword, the first game of the second theme.
    Its ID is not its directory: it LIVES at friends/crossword, and
@@ -297,6 +297,27 @@ export const ENGINE_GAMES = {
 export function launchNumber(game) {
   const day = LAUNCHED[game];
   return day ? dailyNoForDay(day) : null;
+}
+
+/* THE OLDEST BOARD A GAME STILL OFFERS, as the family's number: its launch, or
+   the restart of 18 December 2026 if that came later ("People keep streaks and
+   usage but lose old boards", the owner). Every list, archive, answers page and
+   board-serving API asks this one.
+
+   BESIDE launchNumber AND NOT INSTEAD OF IT. Moving LAUNCHED would have been
+   one edit and would have been wrong: the Friends crossword's bank, the Friends
+   ring and the Lightning deal all count from the launch to decide WHICH board a
+   day gets, so moving it would hand today's players the board their game opened
+   on. launchNumber says when a game began; this says how far back it goes. */
+export function firstBoard(game) {
+  const from = launchNumber(game);
+  return from === null ? null : Math.max(from, FIRST_NO);
+}
+
+/* The same bound as a DAY, for the games whose tables are keyed by one. */
+export function firstBoardDay(game) {
+  const no = firstBoard(game);
+  return no === null ? null : dailyDayKey(no);
 }
 
 /* Anything not on the list is refused rather than coerced. A typo that becomes

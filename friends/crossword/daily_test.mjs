@@ -35,7 +35,7 @@
  */
 
 import { onRequestGet, onRequestHead } from "../../functions/api/crossword_fr/daily.js";
-import { LAUNCHED, launchNumber } from "../../functions/_lib/games.js";
+import { LAUNCHED, launchNumber, firstBoard } from "../../functions/_lib/games.js";
 import { dailyDayKey, dailyNumber } from "../../functions/_lib/daily.js";
 import { makeBoard, answersOf, title } from "./fixture.mjs";
 
@@ -76,7 +76,7 @@ const get = async (rows, qs, seen) =>
 const body = async (r) => { try { return await r.clone().json(); } catch { return null; } };
 
 const rowsFor = (puzzle, nos) =>
-  (nos || [1]).map((no) => ({ no, payload: JSON.stringify({ puzzle }) }));
+  (nos || [ROW1]).map((no) => ({ no, payload: JSON.stringify({ puzzle }) }));
 
 /* THE REAL LAUNCH DATE, read once and restored by every block that moves it.
    Captured before any case runs, so a case that throws still restores the
@@ -94,8 +94,13 @@ const REAL_LAUNCH = LAUNCHED.crossword_fr;
    what separated them, and a suite still asking for ?no=1 is asking for a board
    from before the game existed — which the route correctly refuses, so nine
    cases failed at once and not one of them was about what it was testing. */
-const FIRST = launchNumber("crossword_fr");
+const FIRST = firstBoard("crossword_fr");
 const Q1 = `?no=${FIRST}`;
+/* AND THE BANK'S OWN NUMBER FOR IT, which is not 1 any more. The bank still
+   counts from the game's launch, so the oldest board on offer since the
+   restart of 18 December 2026 is a long way in. Asserting the bind equals this
+   is what would catch the restart having moved WHICH board a day gets. */
+const ROW1 = FIRST - launchNumber("crossword_fr") + 1;
 
 const BOARD = makeBoard();
 const ONE = rowsFor(BOARD);
@@ -126,7 +131,7 @@ console.log("=== Before launch there is no today ===");
     t("and does not invent board 1", b && b.no === null && b.today === null,
       JSON.stringify(b && { no: b.no, today: b.today }));
 
-    const e = await get(ONE, "?no=1");
+    const e = await get(rowsFor(BOARD, [1]), "?no=1");
     const eb = await body(e);
     t("an explicit ?no= still serves, so the game is buildable",
       e.status === 200 && eb && eb.board && eb.board.entries.length === 11,
@@ -264,9 +269,9 @@ console.log("\n=== A board that is not there ===");
     `passes for the wrong reason the moment the number drifts out of range`);
 
   t("an unreadable payload is a 500",
-    (await get([{ no: 1, payload: "{not json" }], Q1)).status === 500);
+    (await get([{ no: ROW1, payload: "{not json" }], Q1)).status === 500);
   t("and so is a payload that is not a puzzle",
-    (await get([{ no: 1, payload: JSON.stringify({ puzzle: { nope: true } }) }], Q1))
+    (await get([{ no: ROW1, payload: JSON.stringify({ puzzle: { nope: true } }) }], Q1))
       .status === 500);
 }
 
@@ -279,7 +284,7 @@ console.log("\n=== The binds the route actually passes ===");
   t("it asks fr_puzzles", /FROM fr_puzzles/.test(seen.sql || ""), seen.sql);
   t("for the daily mode", /mode = 'daily'/.test(seen.sql || ""));
   t("bound to the board number, not interpolated",
-    seen.args && seen.args.length === 1 && Number(seen.args[0]) === 1,
+    seen.args && seen.args.length === 1 && Number(seen.args[0]) === ROW1,
     JSON.stringify(seen.args));
 }
 
@@ -345,8 +350,8 @@ console.log("\n=== Once it launches ===");
     const naive = await get(rows, "?no=1");
     const nb = await body(naive);
     t("and a bare 1 is a day before the game existed, so no board",
-      naive.status === 200 && nb.board === null,
-      `?no=1 -> ${naive.status}, board ${nb && nb.board === null ? "null" : "SERVED"}`);
+      naive.status === 404 && !(nb && nb.board),
+      `?no=1 -> ${naive.status}, board ${nb && nb.board ? "SERVED" : "none"}`);
 
     t("tomorrow is refused", (await get(rows, "?no=" + (famToday + 1))).status === 403);
     t("and so is a number far in the future",
@@ -356,10 +361,12 @@ console.log("\n=== Once it launches ===");
        day the calendar has reached and the bank has not. It answers with no
        board rather than wrapping round to board 1, which would hand a player a
        puzzle they have already had. */
-    t("the route reports where the bank runs out", typeof nb.lastBoardNo === "number",
-      "lastBoardNo " + nb.lastBoardNo);
+    /* Said on the answer that carries no board: today, with nothing stored. */
+    const dry = await body(await get([], "?no=" + famToday));
+    t("the route reports where the bank runs out", dry && typeof dry.lastBoardNo === "number",
+      "lastBoardNo " + (dry && dry.lastBoardNo));
     t("and that is the launch number plus the bank, less one",
-      nb.lastBoardNo === from + 120 - 1, String(nb.lastBoardNo));
+      dry.lastBoardNo === from + 120 - 1, String(dry.lastBoardNo));
   } finally {
     LAUNCHED.crossword_fr = REAL_LAUNCH;
   }

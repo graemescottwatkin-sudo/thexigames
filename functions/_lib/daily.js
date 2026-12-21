@@ -5,7 +5,17 @@
    *before* #1 in local-time components. Change one without the other and the
    browser asks for a puzzle the server will not accept reveals for, so every
    check and reveal returns 403. epoch_test.mjs checks they agree. */
-const EPOCH = Date.UTC(2026, 8, 18);   // 2026-09-18 = Puzzle #1
+const EPOCH = Date.UTC(2026, 8, 18);   // 2026-09-18 = the family's number 1
+
+/* THE NUMBER A PLAYER SEES IS NOT THIS ONE, since 18 December 2026. The
+   family's number goes on counting from EPOCH and is what results, saves,
+   tokens and APIs speak; what is printed or put in an address starts again at
+   #1 on that day. shared/xi-number.js holds the rule for the pages and the
+   server alike, and this file only passes it on. */
+import XI_NO from "../../shared/xi-number.js";
+export const FIRST_NO = XI_NO.FIRST;
+export const shownNo = XI_NO.shown;
+export const internalNo = XI_NO.internal;
 
 export function dailyNumber(now = Date.now()) {
   const d = new Date(now);
