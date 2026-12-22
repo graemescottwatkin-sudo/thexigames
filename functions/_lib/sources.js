@@ -58,6 +58,14 @@ export const SOURCE_HOSTS = [
   "reuters.com", "apnews.com", "theathletic.com", "si.com", "cbssports.com",
   "bbci.co.uk", "goal.com", "90min.com", "football365.com", "planetfootball.com",
   "teamtalk.com",
+  /* The sites the new Crossword boards cite, approved by the owner on 22 Dec
+     2026 ("Yes, add all 18 and release it"): football writing and match
+     records, news and local papers, then clubs and an association. */
+  "fourfourtwo.com", "thesefootballtimes.co", "wsc.co.uk", "englandstats.com",
+  "irishtimes.com", "rte.ie", "aljazeera.com", "espn.co.uk",
+  "gazettelive.co.uk", "getreading.co.uk",
+  "celticfc.com", "acmilan.com", "dcfc.co.uk", "cafc.co.uk", "asroma.com",
+  "juventus.com", "bvb.de", "scottishfa.co.uk",
   /* Friends: where Who Am I XI: Friends' clues came from (the owner, 30 Sep
      2026, asked whether to link the transcript and article hosts: "please do
      all 3"). The transcripts are ONE person's site on a shared host, so the

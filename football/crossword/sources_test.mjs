@@ -75,6 +75,29 @@ t("and a lookalike cannot borrow an allowed name",
   !showableUrl("https://notwikipedia.org/x") &&
   !showableUrl("https://wikipedia.org.example.com/x") &&
   !showableUrl("https://evilwikipedia.org/x"));
+/* The same two rules for EVERY host on the list, short ones included: "rte.ie"
+   is six characters, and a match without the dot would take "sporte.ie". */
+{
+  const shut = SOURCE_HOSTS.filter((h) => !showableUrl(`https://${h}/x`) || !showableUrl(`https://www.${h}/x`));
+  t("every host on the list opens, with www and without", shut.length === 0,
+    `${SOURCE_HOSTS.length} hosts${shut.length ? "; shut: " + shut.join(", ") : ""}`);
+  /* A host already covered by a shorter one ("global.espn.com" under
+     "espn.com") is left out: a name put in front of it is a real subdomain. */
+  const own = SOURCE_HOSTS.filter((h) => !SOURCE_HOSTS.some((o) => o !== h && h.endsWith("." + o)));
+  const lent = own.filter((h) => showableUrl(`https://zz${h}/x`) || showableUrl(`https://${h}.example.net/x`));
+  t("and none of them lends its name to a lookalike", lent.length === 0, lent.join(", "));
+}
+/* The sites the owner approved on 22 Dec 2026 for the boards that cite them. */
+{
+  const approved = ["fourfourtwo.com", "thesefootballtimes.co", "wsc.co.uk", "englandstats.com",
+    "irishtimes.com", "rte.ie", "aljazeera.com", "espn.co.uk", "gazettelive.co.uk",
+    "getreading.co.uk", "celticfc.com", "acmilan.com", "dcfc.co.uk", "cafc.co.uk",
+    "asroma.com", "juventus.com", "bvb.de", "scottishfa.co.uk"];
+  const missing = approved.filter((h) =>
+    publicSource(row({ source: [`https://www.${h}/x`], sourceName: "S" })) === null);
+  t("a clue citing any of the 18 sites approved on 22 Dec 2026 shows its source",
+    approved.length === 18 && missing.length === 0, missing.join(", "));
+}
 t("a row with no source at all is simply not shown",
   publicSource(row({ source: [], sourceName: "" })) === null &&
   publicSource(row({ source: undefined })) === null &&
