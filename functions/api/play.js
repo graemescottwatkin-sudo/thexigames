@@ -17,7 +17,7 @@ import { json, bad } from "../_lib/puzzle.js";
 import { hasDB } from "../_lib/db.js";
 import { newId, isAdmin, isBot } from "../_lib/auth.js";
 import { limited } from "../_lib/limit.js";
-import { validPlayGame, validMode, DEFAULT_GAME } from "../_lib/games.js";
+import { validPlayGame, validMode, DEFAULT_GAME, PAST_MODE } from "../_lib/games.js";
 import { dailyKey, utcDay } from "../_lib/daily.js";
 import { noteStart, noteFinish, seasonUser } from "../_lib/season-store.js";
 import { PREVIEW_PREFIX } from "../_lib/preview.js";
@@ -97,6 +97,14 @@ export async function onRequestPost({ request, env }) {
      once it is written, and a refusal is not. */
   const mode = validMode(body.mode === undefined ? "daily" : body.mode);
   if (!mode) return bad("Unknown mode.");
+  /* A PAST DAY'S BOARD IS COUNTED AND IS NOT TODAY'S. The season files a play
+     under the day it is played, and "finished QuickFire today" is what lights
+     the hub's shirt, runs the streak and quiets the reminder -- so last week's
+     board would have said today's was done. No season row for the account, and
+     no `day` in the answer, which is how the device's own season is told the
+     same (shared/xi-plays.js, noteSeason). */
+  const past = mode === PAST_MODE;
+  const answer = (o) => json(past ? o : { ...o, day });
   /* WHICH GAME. Absent means the crossword, which is every row from before
      the column existed; anything else must be a game the server lists, and a
      name it does not know is refused rather than filed under a default.
@@ -141,7 +149,7 @@ export async function onRequestPost({ request, env }) {
 
   /* THE SEASON'S OWN RECORD. Null for everyone who is not signed in, and for
      them nothing is written at all: their season is their device's. */
-  const seasonPlayer = await seasonUser(request, env);
+  const seasonPlayer = past ? null : await seasonUser(request, env);
 
   if (body.event === "start") {
     /* One row per play id. A retry, a double-fire on a flaky connection, or a
@@ -153,7 +161,7 @@ export async function onRequestPost({ request, env }) {
     if (seen) {
       const had = await env.DB.prepare("SELECT play_no FROM plays WHERE play_id = ?")
         .bind(playId).first();
-      return json({ ok: true, already: true, day, playNo: (had && had.play_no) || null });
+      return answer({ ok: true, already: true, playNo: (had && had.play_no) || null });
     }
     /* The next number for this board. Counted rather than kept in a counter
        table: one query, no second thing to keep in step, and at this scale a
@@ -194,7 +202,7 @@ export async function onRequestPost({ request, env }) {
        play is banked: a season that failed to record must never cost somebody
        the attempt they just started. */
     await noteStart(env, seasonPlayer, game);
-    return json({ ok: true, day, playNo });
+    return answer({ ok: true, playNo });
   }
 
   if (body.event === "end") {
@@ -256,7 +264,7 @@ export async function onRequestPost({ request, env }) {
           .bind(await visitorHash(body.visitor), day, playId).run();
       } catch (e) { /* the table not yet applied: the finish stands without it */ }
     }
-    return json({ ok: true, day });
+    return answer({ ok: true });
   }
 
   return bad("Unknown event.");

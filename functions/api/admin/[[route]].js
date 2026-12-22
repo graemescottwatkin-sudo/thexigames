@@ -12,7 +12,7 @@ import { json, bad } from "../../_lib/puzzle.js";
 import { hasDB, serverToday } from "../../_lib/db.js";
 import { currentUser, csrfOk, newId } from "../../_lib/auth.js";
 import { dailyNumber, dailyKey } from "../../_lib/daily.js";
-import { validPlayGame, reportableGames, GATE_CAMPAIGN } from "../../_lib/games.js";
+import { validPlayGame, reportableGames, GATE_CAMPAIGN, PAST_MODE } from "../../_lib/games.js";
 import { recordApproval } from "../../_lib/board-approval.js";
 
 async function requireAdmin(request, env) {
@@ -257,9 +257,14 @@ export async function onRequest({ request, env, params }) {
         || (r.mode === "daily" ? dailyKey(r.daily_no)
           : r.mode === "theme" ? "theme:" + (r.theme_key || "unknown")
           : "practice");
-      const key = g + "/" + board;
+      /* A PAST BOARD'S PLAYS ARE A LINE OF THEIR OWN. They carry the board's
+         own key, so grouped on that alone they joined the plays of the day the
+         board ran and read as dailies. The name says so because the panel
+         prints boardKey and nothing else for these games. */
+      const past = r.mode === PAST_MODE;
+      const key = g + "/" + board + (past ? "/" + PAST_MODE : "");
       if (!byDay.has(key)) {
-        byDay.set(key, { key, game: g, boardKey: board, mode: r.mode, dailyNo: r.daily_no, phase: r.phase,
+        byDay.set(key, { key, game: g, boardKey: past ? board + " (past board)" : board, mode: r.mode, dailyNo: r.daily_no, phase: r.phase,
                          themeKey: r.theme_key || null,
                          started: 0, finished: 0, times: [], stops: [], who: new Set() });
       }
@@ -668,7 +673,8 @@ export async function onRequest({ request, env, params }) {
     const lines = [head.map(esc).join(",")];
     for (const r of rows.results || []) {
       const board = r.mode === "daily" ? "#" + r.daily_no
-                  : r.mode === "theme" ? (r.theme_key || "") : "practice";
+                  : r.mode === "theme" ? (r.theme_key || "")
+                  : r.mode === PAST_MODE ? "past board" : "practice";
       lines.push([
         r.started_at, r.ended_at || "", r.game || "crossword", r.board_key || "", r.mode, board,
         r.play_no ? String(r.play_no).padStart(6, "0") : "",

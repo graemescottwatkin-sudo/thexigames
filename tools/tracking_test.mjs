@@ -247,6 +247,20 @@ for (const game of BUILT) {
    as its mode must be one the server will keep; anything else is written as
    "daily" or refused, and either way the board it names is lost. */
 const seen = new Set();
+/* EVERY MODE A START CAN SEND, not only a bare literal. Both QuickFires, both
+   Who Am Is and Friends Lightning write `mode: isToday ? 'daily' : 'archive'`,
+   which the patterns below cannot see -- so this suite passed while the server
+   refused every past board those five games played (found 22 Dec 2026). The
+   expression is walked for the strings it can come to; a condition's own
+   strings are what it compares, not what it sends. */
+function modesOf(node, out) {
+  if (!node) return out;
+  if (node.type === "Literal") { if (typeof node.value === "string") out.push(node.value); }
+  else if (node.type === "ConditionalExpression") { modesOf(node.consequent, out); modesOf(node.alternate, out); }
+  else if (node.type === "LogicalExpression") { modesOf(node.left, out); modesOf(node.right, out); }
+  return out;
+}
+let chosen = 0;
 for (const game of BUILT) {
   /* The directory, not the id: this loop still walked ROOT/<id>/js while the
      read below had already been moved to gameDir. It found no files, skipped
@@ -258,6 +272,16 @@ for (const game of BUILT) {
     for (const m of src.matchAll(/XIPlays\.start\s*\(\s*\{[^}]*?mode:\s*['"]([a-z]+)['"]/g)) {
       seen.add(m[1]);
     }
+    for (const call of startCalls(acorn.parse(src, { ecmaVersion: 2022, sourceType: "script" }))) {
+      const props = (call.arguments[0] && call.arguments[0].properties) || [];
+      const mode = props.find((p) => p.key && (p.key.name || p.key.value) === "mode");
+      const sent = mode ? modesOf(mode.value, []) : [];
+      if (sent.length > 1) chosen++;
+      for (const m of sent) {
+        seen.add(m);
+        if (!validMode(m)) fail(`${game}: can start a play as "${m}", which the server refuses`);
+      }
+    }
     /* The games that pass a mode through a helper name it at the call site
        instead: playsStart("free", ...). */
     for (const m of src.matchAll(/playsStart\s*\(\s*['"]([a-z]+)['"]/g)) seen.add(m[1]);
@@ -267,6 +291,8 @@ for (const mode of seen) {
   if (!validMode(mode)) fail(`mode "${mode}" is named by a game but is not in MODES`);
   else pass(`mode "${mode}" is one the server keeps`);
 }
+if (chosen < 5) fail(`only ${chosen} starts choose between modes; five games did, so has the call shape changed?`);
+else pass(`${chosen} starts choose between named modes, and each name was checked`);
 if (!seen.size) fail("no mode literals found at all — has the call shape changed?");
 
 /* MODES itself must not rot into names nothing uses. Reported, not failed,

@@ -395,8 +395,19 @@ export function validPlayGame(v) {
  *              No run at stake, which is the whole of what it means.
  *   weekly     QuickFire's Last 7 Days board, which is not a daily
  *   challenge  a QuickFire run from a shared link, of either board
+ *   archive    an earlier day's daily, played after its day. Both QuickFires,
+ *              both Who Am Is and Friends Lightning send it, and until 22 Dec
+ *              2026 it was not on this list, so every one of those plays was
+ *              refused and lost. It is a play of that board and NOT a daily:
+ *              see PAST_MODE.
  */
-export const MODES = ["daily", "practice", "theme", "free", "weekly", "challenge"];
+export const MODES = ["daily", "practice", "theme", "free", "weekly", "challenge", "archive"];
+
+/* The mode of a past day's board, named once for the two places that must not
+   read it as today's: /api/play writes no season day for it (that row is what
+   lights "played today", counts a streak and quiets a reminder), and the admin
+   report keeps it apart from the board's own day. */
+export const PAST_MODE = "archive";
 
 export function validMode(v) {
   const m = String(v || "daily").toLowerCase();
