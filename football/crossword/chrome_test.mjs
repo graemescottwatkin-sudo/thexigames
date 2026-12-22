@@ -79,9 +79,16 @@ for (const [name, doc, home] of [["crossword", cw, "/football/"], ["wordsearch",
   t(`${name}: and beside it "${want}", going to ${home}`,
     !!th && th.textContent === want && th.getAttribute("href") === home &&
       th.previousElementSibling && th.previousElementSibling.classList.contains("xic-sep") &&
-      th.previousElementSibling.previousElementSibling === doc.querySelector(".xic-bar .xic-home") &&
+      th.previousElementSibling.previousElementSibling.previousElementSibling === doc.querySelector(".xic-bar .xic-home") &&
       [...doc.querySelectorAll(".xic-bar")].every((b) => b.querySelectorAll(".xic-theme").length === 1),
     th ? th.textContent + " -> " + th.getAttribute("href") : "no theme link");
+  /* IN BETA, AND SAYING SO (the owner, 22 Dec 2026): one tag in every bar,
+     straight after the site's own name. */
+  const bars = [...doc.querySelectorAll(".xic-bar")];
+  t(`${name}: every bar says Beta, once, beside the site's name`, bars.length > 0 && bars.every((b) => {
+    const tags = b.querySelectorAll(".xic-beta");
+    return tags.length === 1 && tags[0].textContent === "Beta" && tags[0].previousElementSibling === b.querySelector(".xic-home");
+  }), bars.length + " bar(s)");
   t(`${name}: the drawer is built`, !!doc.querySelector(".xic-drawer"));
   t(`${name}: the footer is built`, !!doc.querySelector(".xic-foot .xic-foot-in"));
 }
@@ -183,6 +190,27 @@ console.log("\nThe apps");
     old.chrome.app() === "football" && fb.chrome.app() === "football" && qz.chrome.app() === "quizzes", old.chrome.app());
   t("and the football app is offered no store page until one exists", fb.chrome.quizzesOffer() === null);
   const web = render("football/crossword/index.html", "https://www.thexigames.com/football/crossword/");
+  /* NO BETA IN AN APP: Apple refuses one that calls itself a beta (App Review
+     Guideline 2.2), and the apps show these pages. The word in the bar and the
+     front page's line both, asked of the bar and of the root as served. */
+  t("no app says Beta in its bar", [qz, fb, old].every((d) => d.querySelectorAll(".xic-bar .xic-home").length > 0 && !d.querySelector(".xic-beta")));
+  const { onRequest: frontDoor } = await import("../../functions/index.js");
+  const front = async (ua) => (await frontDoor({ env: {}, request: new Request("https://www.thexigames.com/",
+    { headers: { "User-Agent": ua } }) }));
+  const onWeb = await front("Mozilla/5.0 (iPhone)"), webHtml = await onWeb.text();
+  const line = new JSDOM(webHtml).window.document.querySelector(".pk-hero .pk-beta");
+  t("the front page says it is in beta and that the games work", !!line && /in beta/.test(line.textContent) && /games work/.test(line.textContent),
+    line ? line.textContent.replace(/\s+/g, " ").trim() : "no line");
+  const tell = line && line.querySelector("a");
+  const community = [...hub.querySelectorAll(".xic-foot a")].find((a) => /reddit/.test(a.href));
+  t("and its problem link is the community the footer carries, opened beside the page", !!tell && !!community &&
+    tell.getAttribute("href") === community.getAttribute("href") && tell.target === "_blank" && tell.rel === "noopener",
+    tell ? tell.getAttribute("href") : "no link");
+  for (const [what, ua] of [["Quizzes app", "Mozilla/5.0 XIGamesApp/0.2.0 XIApp/quizzes"], ["older app", "Mozilla/5.0 XIGamesApp/0.1.9"]]) {
+    const html = await (await front(ua)).text();
+    t(`the ${what}'s front page is the same page without the line`, /class="pk-hero"/.test(html) && !/beta/i.test(html.replace(/<style>[\s\S]*?<\/style>/g, "")));
+  }
+  t("and a cache is told the two differ", /user-agent/i.test(onWeb.headers.get("Vary") || ""), onWeb.headers.get("Vary"));
   t("and on the web: no app, no button, the site root, and the theme beside it",
     web.chrome.app() === null && !web.querySelector(".xic-quizzes") && homes(web).every((h) => h === "/") &&
       !!web.querySelector(".xic-bar .xic-theme") && web.querySelector(".xic-bar .xic-theme").getAttribute("href") === "/football/");

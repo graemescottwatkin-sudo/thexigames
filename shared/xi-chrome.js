@@ -1241,6 +1241,15 @@
         bar.insertBefore(sep, home.nextSibling);
         bar.insertBefore(th, sep.nextSibling);
       }
+      /* THE SITE SAYS IT IS IN BETA, on every page, beside its own name (the
+         owner, 22 Dec 2026: "can we change the site so its obvious its in beta
+         but working"). A word in the bar and nothing more: no banner to close,
+         and no height, because the bar is as tall as its buttons.
+         NOT IN THE APPS. They show these same pages, and Apple refuses an app
+         that calls itself a beta (App Review Guideline 2.2).
+         Taking it off the site is deleting this block, its rules in
+         xi-chrome.css, and the front page's line in functions/index.js. */
+      if (!appName()) bar.insertBefore(el("span", "xic-beta", "Beta"), home.nextSibling);
     }
 
     /* THE UNIVERSAL TRIO, at the right-hand end of every bar, after anything

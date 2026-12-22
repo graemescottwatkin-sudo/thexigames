@@ -82,7 +82,7 @@ function gamesOf(theme) {
    card, not labels, and the card itself still leads to the theme. A card is a
    <section>, because links cannot nest: its button carries a stretched ::after
    over the whole card, and the game links sit above that layer. */
-export function picker(themes) {
+export function picker(themes, { app = false } = {}) {
   const cards = themes.map((t) => {
     const th = THEME[t] || { name: t.charAt(0).toUpperCase() + t.slice(1), line: "", go: "Play" };
     const games = gamesOf(t);
@@ -107,6 +107,7 @@ export function picker(themes) {
   <p class="pk-eyebrow">Daily puzzle games</p>
   <h1 class="pk-title">The <span class="pk-xi">XI</span> Games</h1>
   <p class="pk-sub">Eleven clues. A new board every day.${themes.length > 1 ? " Pick your side." : " Pick your game."}</p>
+${app ? "" : BETA_LINE}
 </section>
 <div class="pk-themes${themes.length === 1 ? " pk-one" : ""}">
 ${cards}
@@ -115,6 +116,20 @@ ${cards}
     extraCss: PICKER_CSS,
   });
 }
+
+/* THE SITE IS IN BETA AND IT WORKS, said once, on the front page (the owner,
+   22 Dec 2026: "can we change the site so its obvious its in beta but
+   working"). Every page also carries the word in its bar (shared/xi-chrome.js).
+   It speaks for the games on this page, which are the listed ones, so an
+   unlisted or paused game is not promised here. The link is the community the
+   footer already carries: the site's one place to say something is wrong that
+   needs no account here. Left out of the apps, as the bar's tag is. */
+const BETA_LINE = `<p class="pk-beta"><b>We’re in beta.</b> The games work, and we’re still improving them.
+  <span>Found a problem? <a href="https://www.reddit.com/r/FootballQuizzes" target="_blank" rel="noopener">Tell us on Reddit</a></span></p>`;
+
+/* WHICH VISITOR IS ONE OF THE APPS: the same user agent words appName() reads
+   in shared/xi-chrome.js. */
+const inApp = (request) => /XIApp[/]|XIGamesApp[/]/.test(request.headers.get("User-Agent") || "");
 
 /* THE LOOK: a hero, then one big card per theme in the theme's own colour,
    with a motif drawn in CSS -- a pitch's halfway line and centre circle for
@@ -128,6 +143,9 @@ const PICKER_CSS = `
 .pk-title{margin:6px 0 8px;font-family:var(--disp);font-weight:700;font-size:clamp(44px,9vw,78px);line-height:.92;letter-spacing:.01em;color:var(--ink)}
 .pk-xi{display:inline-block;padding:0 .12em;border-radius:.12em;background:var(--gold);color:var(--gold-ink)}
 .pk-sub{margin:0 auto;max-width:36ch;font-size:17px;line-height:1.5;color:var(--ink-soft)}
+.pk-beta{margin:14px auto 0;max-width:52ch;font-size:15px;line-height:1.5;color:var(--ink)}
+.pk-beta span{display:block}
+.site-page .pk-beta a{display:inline-block;padding:10px 4px;margin:-10px -4px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .pk-themes{display:grid;grid-template-columns:1fr;gap:16px;margin:26px 0 12px}
 @media (min-width:720px){.pk-themes{grid-template-columns:1fr 1fr;gap:20px}.pk-themes.pk-one{grid-template-columns:minmax(0,640px);justify-content:center}}
 .pk-card{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;gap:8px;
@@ -201,7 +219,9 @@ export async function onRequest(ctx) {
   if (ROOT_THEME) return ctx.env.ASSETS.fetch(new URL(themeHubPath(ROOT_THEME), ctx.request.url));
   /* Five minutes, not an hour: the picker is counted from the games list, and
      a launch should reach the front door the same afternoon. */
-  return htmlResponse(picker(listedThemes()), { maxAge: 300 });
+  const res = htmlResponse(picker(listedThemes(), { app: inApp(ctx.request) }), { maxAge: 300 });
+  res.headers.set("Vary", "User-Agent");
+  return res;
 }
 
 /* The middleware derives HEAD from GET for every Function route, so there is

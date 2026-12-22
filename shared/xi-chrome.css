@@ -106,6 +106,24 @@ body { touch-action: manipulation; }
   white-space: nowrap;
 }
 .xic-theme:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* BETA, beside the site's name, in the gold the XI wears on the front page. It
+   never shrinks or wraps: where there is no room, the dash goes instead (see
+   the narrow rule below), and the tag does the dash's job of dividing the two
+   names. The negative margin sits it with the name it belongs to. */
+.xic-beta {
+  flex: none;
+  margin-left: -5px;
+  padding: 3px 5px 2px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: var(--gold-ink);
+  font-family: var(--disp);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
 
 .xic-right {
   margin-left: auto;
@@ -137,10 +155,20 @@ body { touch-action: manipulation; }
    allowed to squeeze the wordmark off a phone. */
 .xic-account { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 
-/* Under about 430px the bar keeps the way out and drops the rest. The
-   hamburger holds everything it drops, which is the whole reason it exists. */
-@media (max-width: 430px) {
+/* Under about 560px the bar keeps the way out and drops the rest. The
+   hamburger holds everything it drops, which is the whole reason it exists.
+   IT WAS 430, AND THE BAR DID NOT FIT AGAIN UNTIL 476: between the two, seven
+   games' pages were up to 45px wider than the screen and slid sideways
+   (measured 22 Dec 2026, making room for the Beta tag). */
+@media (max-width: 560px) {
   .xic-ghost[data-optional] { display: none; }
+}
+/* The narrowest phones: the tag stands where the dash was. */
+@media (max-width: 380px) {
+  .xic-bar { gap: 8px; }
+  .xic-beta { margin-left: -2px; }
+  .xic-beta + .xic-sep { display: none; }
+  .xic-account { max-width: 84px; }
 }
 
 /* SHORT SCREENS. The bar keeps its --tap control and loses its padding: the

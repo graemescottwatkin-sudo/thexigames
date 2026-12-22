@@ -1122,8 +1122,10 @@ t("and no game writes the link itself", (() => {
   return guilty.length === 0;
 })(), "the href lives once, in shared/xi-chrome.js");
 
-const SHARED_TAG = "v103";
-/* The bytes that ship AS v103, AND THE TAG HAD TO MOVE FOR THEM.
+const SHARED_TAG = "v104";
+/* The bytes that ship AS v104, AND THE TAG HAD TO MOVE FOR THEM.
+   v103 WAS LIVE when the bar gained its Beta tag and stopped overflowing between 431 and 476px, so v103 -> v104 across every page and site-page.js's constant.
+   The note below is the move before this one.
    v102 WAS LIVE when the shown board number restarted at #1 for 18 December 2026 (the owner: "I want to start at #1"): xi-number.js is new and xi-chrome.js reads and writes a board's address through it, so v102 -> v103 across every page and site-page.js's constant.
    The note below is the move before this one.
    v101 WAS LIVE when fourteen games were unlisted and their squad slots lost their names and addresses (the owner, 26 Nov 2026: scale back to three, bring them back one at a time), so v101 -> v102 across every page and site-page.js's constant.
@@ -1236,7 +1238,7 @@ const SHARED_TAG = "v103";
    v53, which is this project's oldest fault in miniature: a measurement left
    standing after it stopped being true, in the comment that tells the next
    reader whether they may leave the tag alone. */
-const SHARED_HASH = "276977f6250d065c";
+const SHARED_HASH = "528878b538ae9a19";
 /* MOVED AGAIN WITHOUT THE TAG MOVING, which is the other half of the rule
    above and is worth showing rather than only stating. xi-chrome.js changed a
    second time in the same unpushed run -- the Friends squad slot going from

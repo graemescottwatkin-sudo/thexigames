@@ -3295,6 +3295,45 @@ if (!ONLY || ONLY === "door") {
   }
 }
 
+/* ---- the site's own bar fits ------------------------------------------------
+   Between 431 and 476px wide seven games' bars were wider than the screen and
+   the page slid sideways, live, until 22 Dec 2026: the sizes above are a phone
+   and a desktop, and the fault sat between them. So the bar is measured at the
+   narrowest phone and on both sides of each width where it changes, signed out
+   and with a name in it, and the Beta tag must be whole and add no height. */
+if (!ONLY || ONLY === "bar") {
+  console.log("\nthe site's bar fits");
+  const pages = ["/", "/football/", ...Object.values(LOCKED).map((g) => g.path), ...Object.keys(ELSEWHERE).map((d) => `/${d}/`)];
+  for (const w of [320, 380, 381, 430, 431, 476, 560, 561]) {
+    const context = await browser.newContext({ viewport: { width: w, height: 760 }, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    /* Moving on from a page that has opened a board sends its play count as a
+       beacon, which goes round this suite's routing. Layout is the subject. */
+    await page.addInitScript(() => { navigator.sendBeacon = () => true; });
+    const bad = []; let seen = 0;
+    for (const pg of pages) {
+      await page.goto(ORIGIN + pg, { waitUntil: "load" });
+      const m = await page.evaluate(() => {
+        const bar = [...document.querySelectorAll(".xic-bar")].find((b) => b.offsetParent !== null);
+        if (!bar) return null;
+        const read = () => { const tag = bar.querySelector(".xic-beta"), b = tag && tag.getBoundingClientRect();
+          const next = bar.querySelector(".xic-right").getBoundingClientRect();
+          return { over: Math.max(bar.scrollWidth - bar.clientWidth, document.documentElement.scrollWidth - innerWidth),
+            tag: !!b && b.width >= 20 && b.left >= 0 && b.right <= next.left, tagH: b ? b.height : 0, burger: bar.querySelector(".xic-burger").offsetHeight }; };
+        const si = bar.querySelector(".xic-signin"), ac = bar.querySelector(".xic-account");
+        si.hidden = false; ac.hidden = true; const out = read();
+        si.hidden = true; ac.hidden = false; ac.textContent = "Bartholomew"; const named = read();
+        return { out, named };
+      });
+      if (!m) { bad.push(pg + " no bar"); continue; }
+      seen++;
+      for (const [who, r] of Object.entries(m)) if (r.over > 0 || !r.tag || r.tagH >= r.burger) bad.push(`${pg} ${who} ${JSON.stringify(r)}`);
+    }
+    t(`${w}px: the bar fits on every page, with the Beta tag whole`, seen === pages.length && !bad.length, bad.slice(0, 3).join("; ") || `${seen} pages`);
+    await context.close();
+  }
+}
+
 /* NOTHING THE BROWSER ASKED FOR WENT OVER A SOCKET. A route that sends a
    request to the network (route.continue, route.fetch) would bring back the
    hang serve() exists to end, and it would pass every check here on a quiet
