@@ -653,7 +653,7 @@ Where facts live — extend these, never copy them:
 - Root cause before solution: name the failure pattern, then fix it.
 - Findings over vibes: five specific findings beat a general assessment.
 - Honest failure reports — including when a check turns out vacuous.
-- The repo may live at different paths per machine (OneDrive on one, `C:\Users\graem\repos\` on another); never hardcode either — resolve from the repo root.
+- The repo may live at different paths per machine (OneDrive on one, `C:\Repos\Personal\XI\` on another); never hardcode either — resolve from the repo root.
 - OneDrive hosts the repo: transient file locks happen; retry before diagnosing.
 - Real-device checks (iPhone/iPad rotation) find bugs suites cannot; treat
   them as real.
